@@ -92,10 +92,21 @@ public class UserServiceImpl implements UserService {
         // API uses 1-based paging; Spring Data uses 0-based
         int pageIndex = Math.max(0, page - 1);
         int pageSize = Math.min(Math.max(1, size), 100);
-        String term = (search == null || search.isBlank()) ? null : search.trim();
 
-        Pageable pageable = PageRequest.of(pageIndex, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
-        Page<UserResponse> result = userRepository.search(term, pageable).map(userMapper::toResponse);
+        Pageable pageable = PageRequest.of(
+                pageIndex,
+                pageSize,
+                Sort.by(Sort.Direction.DESC, "createdAt")
+        );
+
+        Page<User> users;
+
+        if (search == null || search.isBlank()) {
+            users = userRepository.findAll(pageable);
+        } else {
+            users = userRepository.search(search.trim(), pageable);
+        }
+        Page<UserResponse> result = users.map(userMapper::toResponse);
         return PageResponse.from(result);
     }
 

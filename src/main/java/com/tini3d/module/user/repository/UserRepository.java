@@ -20,10 +20,9 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     @Query("""
             SELECT u FROM User u
-             WHERE :search IS NULL
-                OR LOWER(u.name)  LIKE LOWER(CONCAT('%', :search, '%'))
-                OR (u.email IS NOT NULL AND LOWER(u.email) LIKE LOWER(CONCAT('%', :search, '%')))
-                OR (u.phone IS NOT NULL AND       u.phone  LIKE             CONCAT('%', :search, '%'))
+            WHERE LOWER(u.name) LIKE LOWER(CONCAT('%', :search, '%'))
+               OR (u.email IS NOT NULL AND LOWER(u.email) LIKE LOWER(CONCAT('%', :search, '%')))
+               OR (u.phone IS NOT NULL AND u.phone LIKE CONCAT('%', :search, '%'))
             """)
     Page<User> search(@Param("search") String search, Pageable pageable);
 }
