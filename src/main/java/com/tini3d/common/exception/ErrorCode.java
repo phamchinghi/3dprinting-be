@@ -34,6 +34,7 @@ public enum ErrorCode {
     PHONE_ALREADY_EXISTS(409, "Phone already in use"),
     USERNAME_ALREADY_EXISTS(409, "Username already in use"),
     SLUG_ALREADY_EXISTS(409, "Slug already in use"),
+    CATEGORY_HAS_PRODUCTS(409, "Category has products and cannot be deleted"),
 
     // ─── 500 Internal ───────────────────────────────────────────────────────
     INTERNAL_ERROR(500, "Internal server error");

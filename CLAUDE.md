@@ -122,8 +122,17 @@ src/main/java/com/tini3d/
  │    │    ├── dto/UpdateUserStatusRequest.java     ✅ status (ACTIVE / INACTIVE)
  │    │    ├── entity/User.java                     ✅ maps → users (+ passwordHash from P1-2)
  │    │    └── repository/UserRepository.java       ✅ findByEmail · existsByEmail/Phone · search
- │    ├── category/
- │    │    └── entity/Category.java    ✅ maps → categories
+ │    ├── category/                       ✅ P1-4
+ │    │    ├── controller/CategoryController.java        ✅ /api/categories — public read
+ │    │    ├── controller/AdminCategoryController.java   ✅ /api/admin/categories — CRUD
+ │    │    ├── service/CategoryService.java              ✅ interface (5 methods)
+ │    │    ├── service/impl/CategoryServiceImpl.java     ✅ 4-step flow + delete guard
+ │    │    ├── mapper/CategoryMapper.java                ✅ MapStruct (componentModel="spring")
+ │    │    ├── dto/CategoryResponse.java                 ✅ id · slug · nameVi/En · iconEmoji · …
+ │    │    ├── dto/CreateCategoryRequest.java            ✅ slug regex + validation
+ │    │    ├── dto/UpdateCategoryRequest.java            ✅ partial update; slug immutable
+ │    │    ├── entity/Category.java                      ✅ maps → categories
+ │    │    └── repository/CategoryRepository.java        ✅ findBySlug · existsBySlug · sorted list
  │    ├── product/
  │    │    ├── entity/Product.java     ✅ maps → products
  │    │    └── entity/ProductTag.java  ✅ maps → product_tags
@@ -375,7 +384,7 @@ POST /api/auth/otp/verify { phone, otp }  → compare → DEL key → issue JWT
 
 # 📋 TASK PLAN
 
-## Phase 1 — Core Foundation 🔄 (3 / 8 modules done)
+## Phase 1 — Core Foundation 🔄 (4 / 8 modules done)
 
 ### P1-1: Project Bootstrap ✅
 - [x] Khởi tạo Spring Boot 3.3 project (Maven · Java 17) — `pom.xml` ✅
@@ -422,12 +431,15 @@ POST /api/auth/otp/verify { phone, otp }  → compare → DEL key → issue JWT
 - [x] `@PreAuthorize` ở controller — role-based authorization tại method level ✅
 - [x] `User.orderCount` đọc thật từ DB qua `@Formula("(SELECT COUNT(*) FROM orders WHERE user_id = id)")` thay vì cached column — luôn chính xác kể cả khi cache stale ✅
 
-### P1-4: Category Module ❌
-- [ ] `GET  /api/categories` — danh sách categories
-- [ ] `GET  /api/categories/{slug}` — chi tiết category
-- [ ] `POST /api/admin/categories` — tạo
-- [ ] `PUT  /api/admin/categories/{id}` — sửa
-- [ ] `DELETE /api/admin/categories/{id}` — xoá
+### P1-4: Category Module ✅
+- [x] `GET  /api/categories` — danh sách categories (public, sorted `sort_order ASC, name_vi ASC`) ✅
+- [x] `GET  /api/categories/{slug}` — chi tiết category theo slug (public) ✅
+- [x] `POST /api/admin/categories` — tạo (ROLE_ADMIN/SUPERADMIN, validate slug regex `^[a-z0-9-]+$`, slug uniqueness) ✅
+- [x] `PUT  /api/admin/categories/{id}` — partial update (slug immutable để giữ SEO link) ✅
+- [x] `DELETE /api/admin/categories/{id}` — guard: từ chối nếu còn product reference (FK NO ACTION → trả `CATEGORY_HAS_PRODUCTS` 409 thay vì để DB throw) ✅
+- [x] `CategoryService`/`Impl` 4-step flow · `CategoryMapper` (MapStruct, `componentModel="spring"`) · 3 DTOs (Response, CreateRequest với `@Pattern` slug, UpdateRequest có guard slug-immutable) ✅
+- [x] `ErrorCode.CATEGORY_HAS_PRODUCTS` (409) — error code mới ✅
+- [x] `SecurityConfig`: `GET /api/categories/**` đã permitAll, admin endpoints đã yêu cầu role — không phải sửa ✅
 
 ### P1-5: Product Module ❌
 - [ ] `GET  /api/products` — filter: category, price, badge; paginated
@@ -567,6 +579,7 @@ open http://localhost:8080/swagger-ui.html
 | 2026-04-27 | **P1-2 Auth Module** — JWT HS256 access token (15 min) + opaque refresh token whitelist (Redis, 7 days, rotation); `JwtUtil`, `JwtAuthFilter`, `AuthController`, `AuthService`/`Impl`; `UserRepository`, `AdminUserRepository`; 5 auth DTOs; `SecurityConfig` → proper rule chain + JSON 401/403; `JpaConfig` → real `AuditorAware` from JWT; Flyway V3 (`password_hash` column + FK drop on `users` audit cols); `application.yml` + `application-prod.yml` JWT config | 13 files mới · 5 files cập nhật |
 | 2026-04-27 | **UI Integration — Auth** — `AuthResponse` thêm `email` field; `AuthServiceImpl` truyền email cho user login/register; mapping `AuthController` endpoints với `AuthContext` (storefront) và `AdminAuthContext` (admin); `apiClient.ts` tạo cho cả 2 FE: fetch wrapper + token management (access in memory, refresh in localStorage) + auto-refresh on 401 | `AuthResponse.java` · `AuthServiceImpl.java` |
 | 2026-04-28 | **P1-3 User Module** — 7 endpoints (3 self-service + 4 admin); `UserController` (`/api/users/me/**`) + `AdminUserController` (`/api/admin/users/**`); `UserService`/`Impl` 4-step flow; `UserMapper` (MapStruct); 4 DTOs (`UserResponse`, `UpdateUserRequest`, `ChangePasswordRequest`, `UpdateUserStatusRequest`); `UserRepository.search()` paginated query (name/email/phone, case-insensitive); `SecurityUtil.currentUserId()` helper; `@PreAuthorize` cho role-based authorization | 11 files mới · UserRepository cập nhật |
+| 2026-05-10 | **P1-4 Category Module** — 5 endpoints theo plan: `GET /api/categories` (public, sort sort_order+name_vi), `GET /api/categories/{slug}` (public, by slug), `POST /api/admin/categories` (admin, slug regex `^[a-z0-9-]+$` + slug uniqueness), `PUT /api/admin/categories/{id}` (admin, partial — slug intentionally immutable để giữ SEO link, có `@Pattern("^$")` guard ở DTO để client không lén đổi), `DELETE /api/admin/categories/{id}` (admin, guard via `EntityManager` count Product → trả `CATEGORY_HAS_PRODUCTS` 409 thay vì để FK NO ACTION làm PG raise error khó hiểu). `CategoryService`/`Impl` 4-step flow; `CategoryMapper` (MapStruct `componentModel="spring"`); 3 DTOs với Bean Validation; `CategoryRepository` extends JpaRepository (findBySlug, existsBySlug, findAllByOrderBySortOrderAscNameViAsc). Thêm `ErrorCode.CATEGORY_HAS_PRODUCTS` (409). SecurityConfig đã có sẵn rule cho `/api/categories/**` public + `/api/admin/**` role-protected — không phải sửa. `mvn compile` pass. | 9 files mới (`module/category/{controller×2,service×2,mapper,repository,dto×3}`) · `ErrorCode.java` cập nhật |
 | 2026-05-10 | **P1-3 fix — Real DB data** — 2 sửa quan trọng đảm bảo module thật sự đọc dữ liệu từ DB: (1) `UserMapper` thêm `componentModel = "spring"` — trước đây `@Mapper` không có config này nên MapStruct chỉ sinh `INSTANCE` static, Spring DI sẽ throw `NoSuchBeanDefinitionException` khi `UserServiceImpl` inject `UserMapper`. (2) `User.orderCount` đổi từ stored column `@Column(name="order_count")` (cached, không tự update khi tạo order mới) sang `@Formula("(SELECT COUNT(*) FROM orders o WHERE o.user_id = id)")` — Hibernate compute on-the-fly, luôn phản ánh count thật. Verify `mvn compile` pass + `UserMapperImpl` được sinh với `@Component`. | `module/user/mapper/UserMapper.java` · `module/user/entity/User.java` |
 
 ---
