@@ -1,0 +1,48 @@
+package com.tini3d.common.exception;
+
+import lombok.Getter;
+
+@Getter
+public enum ErrorCode {
+
+    // ─── 400 Bad Request ────────────────────────────────────────────────────
+    VALIDATION_FAILED(400, "Validation failed"),
+    OTP_INVALID(400, "OTP is invalid or expired"),
+    INVALID_REQUEST(400, "Invalid request"),
+
+    // ─── 401 Unauthorized ───────────────────────────────────────────────────
+    UNAUTHORIZED(401, "Unauthorized"),
+    INVALID_CREDENTIALS(401, "Invalid credentials"),
+    TOKEN_INVALID(401, "Token is invalid or expired"),
+    TOKEN_EXPIRED(401, "Token has expired"),
+
+    // ─── 403 Forbidden ──────────────────────────────────────────────────────
+    FORBIDDEN(403, "Access denied"),
+    ACCOUNT_INACTIVE(403, "Account is inactive"),
+
+    // ─── 404 Not Found ──────────────────────────────────────────────────────
+    USER_NOT_FOUND(404, "User not found"),
+    ADMIN_NOT_FOUND(404, "Admin not found"),
+    PRODUCT_NOT_FOUND(404, "Product not found"),
+    ORDER_NOT_FOUND(404, "Order not found"),
+    CATEGORY_NOT_FOUND(404, "Category not found"),
+    BLOG_POST_NOT_FOUND(404, "Blog post not found"),
+    BLOG_CATEGORY_NOT_FOUND(404, "Blog category not found"),
+
+    // ─── 409 Conflict ───────────────────────────────────────────────────────
+    EMAIL_ALREADY_EXISTS(409, "Email already in use"),
+    PHONE_ALREADY_EXISTS(409, "Phone already in use"),
+    USERNAME_ALREADY_EXISTS(409, "Username already in use"),
+    SLUG_ALREADY_EXISTS(409, "Slug already in use"),
+
+    // ─── 500 Internal ───────────────────────────────────────────────────────
+    INTERNAL_ERROR(500, "Internal server error");
+
+    private final int httpStatus;
+    private final String message;
+
+    ErrorCode(int httpStatus, String message) {
+        this.httpStatus = httpStatus;
+        this.message = message;
+    }
+}
