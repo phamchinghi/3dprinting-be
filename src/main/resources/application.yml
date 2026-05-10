@@ -4,6 +4,17 @@ spring:
   profiles:
     active: dev
 
+  # ─── DataSource (shared) ────────────────────────────────────────────────────
+  # stringtype=unspecified — gửi String parameter như "unknown" type để PostgreSQL
+  # tự cast sang custom ENUM (user_provider · account_status · admin_role ·
+  # product_badge · order_status · payment_method). Nếu bỏ, mọi INSERT/UPDATE
+  # vào cột kiểu ENUM sẽ fail: "column X is of type Y but expression is of type
+  # character varying". Dev/prod URL khác nhau — đặt ở đây để áp cho mọi profile.
+  datasource:
+    hikari:
+      data-source-properties:
+        stringtype: unspecified
+
   # ─── JPA / Hibernate ───────────────────────────────────────────────────────
   jpa:
     hibernate:
