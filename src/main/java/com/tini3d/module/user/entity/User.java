@@ -7,6 +7,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.Formula;
 
 import java.util.UUID;
 
@@ -42,8 +43,10 @@ public class User extends BaseEntity {
     @Column(name = "password_hash")
     private String passwordHash;
 
-    @Column(name = "order_count", nullable = false)
-    private int orderCount = 0;
+    // Real-time count from orders table — replaces the denormalized order_count column
+    // so the value is always accurate even if the cache is stale.
+    @Formula("(SELECT COUNT(*) FROM orders o WHERE o.user_id = id)")
+    private int orderCount;
 
     @Column(nullable = false)
     private AccountStatus status = AccountStatus.ACTIVE;

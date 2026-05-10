@@ -418,8 +418,9 @@ POST /api/auth/otp/verify { phone, otp }  → compare → DEL key → issue JWT
 - [x] `PUT  /api/admin/users/{id}/status` — admin: toggle active/inactive ✅
 - [x] `DELETE /api/admin/users/{id}` — admin: xoá user (orders preserved via ON DELETE SET NULL) ✅
 - [x] `SecurityUtil.currentUserId()` helper — extracts authenticated UUID from SecurityContext ✅
-- [x] `UserMapper` (MapStruct) + 4-step business flow trong service ✅
+- [x] `UserMapper` (MapStruct, `componentModel = "spring"`) + 4-step business flow trong service ✅
 - [x] `@PreAuthorize` ở controller — role-based authorization tại method level ✅
+- [x] `User.orderCount` đọc thật từ DB qua `@Formula("(SELECT COUNT(*) FROM orders WHERE user_id = id)")` thay vì cached column — luôn chính xác kể cả khi cache stale ✅
 
 ### P1-4: Category Module ❌
 - [ ] `GET  /api/categories` — danh sách categories
@@ -566,6 +567,7 @@ open http://localhost:8080/swagger-ui.html
 | 2026-04-27 | **P1-2 Auth Module** — JWT HS256 access token (15 min) + opaque refresh token whitelist (Redis, 7 days, rotation); `JwtUtil`, `JwtAuthFilter`, `AuthController`, `AuthService`/`Impl`; `UserRepository`, `AdminUserRepository`; 5 auth DTOs; `SecurityConfig` → proper rule chain + JSON 401/403; `JpaConfig` → real `AuditorAware` from JWT; Flyway V3 (`password_hash` column + FK drop on `users` audit cols); `application.yml` + `application-prod.yml` JWT config | 13 files mới · 5 files cập nhật |
 | 2026-04-27 | **UI Integration — Auth** — `AuthResponse` thêm `email` field; `AuthServiceImpl` truyền email cho user login/register; mapping `AuthController` endpoints với `AuthContext` (storefront) và `AdminAuthContext` (admin); `apiClient.ts` tạo cho cả 2 FE: fetch wrapper + token management (access in memory, refresh in localStorage) + auto-refresh on 401 | `AuthResponse.java` · `AuthServiceImpl.java` |
 | 2026-04-28 | **P1-3 User Module** — 7 endpoints (3 self-service + 4 admin); `UserController` (`/api/users/me/**`) + `AdminUserController` (`/api/admin/users/**`); `UserService`/`Impl` 4-step flow; `UserMapper` (MapStruct); 4 DTOs (`UserResponse`, `UpdateUserRequest`, `ChangePasswordRequest`, `UpdateUserStatusRequest`); `UserRepository.search()` paginated query (name/email/phone, case-insensitive); `SecurityUtil.currentUserId()` helper; `@PreAuthorize` cho role-based authorization | 11 files mới · UserRepository cập nhật |
+| 2026-05-10 | **P1-3 fix — Real DB data** — 2 sửa quan trọng đảm bảo module thật sự đọc dữ liệu từ DB: (1) `UserMapper` thêm `componentModel = "spring"` — trước đây `@Mapper` không có config này nên MapStruct chỉ sinh `INSTANCE` static, Spring DI sẽ throw `NoSuchBeanDefinitionException` khi `UserServiceImpl` inject `UserMapper`. (2) `User.orderCount` đổi từ stored column `@Column(name="order_count")` (cached, không tự update khi tạo order mới) sang `@Formula("(SELECT COUNT(*) FROM orders o WHERE o.user_id = id)")` — Hibernate compute on-the-fly, luôn phản ánh count thật. Verify `mvn compile` pass + `UserMapperImpl` được sinh với `@Component`. | `module/user/mapper/UserMapper.java` · `module/user/entity/User.java` |
 
 ---
 
