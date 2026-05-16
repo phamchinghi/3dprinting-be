@@ -9,6 +9,9 @@ public enum ErrorCode {
     VALIDATION_FAILED(400, "Validation failed"),
     OTP_INVALID(400, "OTP is invalid or expired"),
     INVALID_REQUEST(400, "Invalid request"),
+    ORDER_EMPTY_ITEMS(400, "Order must contain at least one item"),
+    PRODUCT_OUT_OF_STOCK(400, "Product is out of stock"),
+    INVALID_ORDER_STATUS_TRANSITION(400, "Invalid order status transition"),
 
     // ─── 401 Unauthorized ───────────────────────────────────────────────────
     UNAUTHORIZED(401, "Unauthorized"),
