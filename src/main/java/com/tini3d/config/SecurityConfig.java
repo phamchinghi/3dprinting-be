@@ -43,6 +43,9 @@ public class SecurityConfig {
                         .requestMatchers("GET", "/api/products/**").permitAll()
                         .requestMatchers("GET", "/api/categories/**").permitAll()
                         .requestMatchers("GET", "/api/blog/**").permitAll()
+                        // ── Guest checkout: POST /api/orders allowed without auth ─────
+                        // GET /api/orders/** vẫn yêu cầu authenticated (own-orders) phía dưới
+                        .requestMatchers("POST", "/api/orders").permitAll()
                         // ── Docs + infra ──────────────────────────────────────────────
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/api-docs/**").permitAll()
                         .requestMatchers("/actuator/health").permitAll()

@@ -9,6 +9,9 @@ public enum ErrorCode {
     VALIDATION_FAILED(400, "Validation failed"),
     OTP_INVALID(400, "OTP is invalid or expired"),
     INVALID_REQUEST(400, "Invalid request"),
+    ORDER_EMPTY_ITEMS(400, "Order must contain at least one item"),
+    PRODUCT_OUT_OF_STOCK(400, "Product is out of stock"),
+    INVALID_ORDER_STATUS_TRANSITION(400, "Invalid order status transition"),
 
     // ─── 401 Unauthorized ───────────────────────────────────────────────────
     UNAUTHORIZED(401, "Unauthorized"),
@@ -28,6 +31,7 @@ public enum ErrorCode {
     CATEGORY_NOT_FOUND(404, "Category not found"),
     BLOG_POST_NOT_FOUND(404, "Blog post not found"),
     BLOG_CATEGORY_NOT_FOUND(404, "Blog category not found"),
+    TAG_NOT_FOUND(404, "Tag not found on this product"),
 
     // ─── 409 Conflict ───────────────────────────────────────────────────────
     EMAIL_ALREADY_EXISTS(409, "Email already in use"),
@@ -35,6 +39,7 @@ public enum ErrorCode {
     USERNAME_ALREADY_EXISTS(409, "Username already in use"),
     SLUG_ALREADY_EXISTS(409, "Slug already in use"),
     CATEGORY_HAS_PRODUCTS(409, "Category has products and cannot be deleted"),
+    TAG_ALREADY_EXISTS(409, "Tag already exists on this product"),
 
     // ─── 500 Internal ───────────────────────────────────────────────────────
     INTERNAL_ERROR(500, "Internal server error");
