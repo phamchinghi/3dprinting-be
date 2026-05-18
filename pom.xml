@@ -23,6 +23,7 @@
         <jjwt.version>0.12.6</jjwt.version>
         <springdoc.version>2.6.0</springdoc.version>
         <testcontainers.version>1.20.4</testcontainers.version>
+        <minio.version>8.5.13</minio.version>
     </properties>
 
     <dependencies>
@@ -97,6 +98,15 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+
+        <!-- ─── Object Storage (MinIO / S3-compatible) ──────────────── -->
+        <!-- MinIO Java SDK pulls okhttp3 + Jackson; tránh AWS SDK nặng hơn vì
+             MinIO native client đủ cho upload/delete/presigned URL ở Phase 3. -->
+        <dependency>
+            <groupId>io.minio</groupId>
+            <artifactId>minio</artifactId>
+            <version>${minio.version}</version>
         </dependency>
 
         <!-- ─── API Docs ─────────────────────────────────────────────── -->

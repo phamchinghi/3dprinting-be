@@ -46,6 +46,14 @@ spring:
     redis:
       time-to-live: 300000       # 5 minutes default TTL (ms)
 
+  # ─── Multipart upload limits ───────────────────────────────────────────────
+  # Phải lớn hơn `app.upload.video.max-bytes` (100 MB) để Spring không cắt request
+  # trước khi service-layer validate được. Đặt 110 MB để có chỗ cho overhead form.
+  servlet:
+    multipart:
+      max-file-size: 110MB
+      max-request-size: 110MB
+
 # ─── Server ──────────────────────────────────────────────────────────────────
 server:
   port: 8081
@@ -69,6 +77,26 @@ jwt:
   secret: ${JWT_SECRET:tini3d-dev-secret-key-local-only-must-be-32-or-more-characters}
   access-token-expiry: 900     # 15 minutes in seconds
   refresh-token-expiry: 604800 # 7 days in seconds
+
+# ─── App-level config ────────────────────────────────────────────────────────
+app:
+  upload:
+    # MinIO endpoint nội bộ (Spring Boot → MinIO server). Trong Docker network khác
+    # localhost — override bằng env var `MINIO_ENDPOINT=http://minio:9000`.
+    minio:
+      endpoint:   ${MINIO_ENDPOINT:http://localhost:9000}
+      # Public URL được trả về FE (browser sẽ load qua URL này). Production thường
+      # qua nginx reverse proxy → đặt `MINIO_PUBLIC_URL=https://cdn.example.com`.
+      public-url: ${MINIO_PUBLIC_URL:http://localhost:9000}
+      access-key: ${MINIO_ACCESS_KEY:minioadmin}
+      secret-key: ${MINIO_SECRET_KEY:minioadmin123}
+      bucket:     ${MINIO_BUCKET:tini3d-uploads}
+    image:
+      max-bytes: 5242880          # 5 MB
+      allowed-types: image/jpeg,image/png,image/gif,image/webp
+    video:
+      max-bytes: 104857600        # 100 MB
+      allowed-types: video/mp4,video/webm
 
 # ─── Springdoc / Swagger UI ──────────────────────────────────────────────────
 springdoc:
