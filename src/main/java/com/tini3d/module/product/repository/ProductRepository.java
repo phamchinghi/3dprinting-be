@@ -19,6 +19,8 @@ public interface ProductRepository extends JpaRepository<Product, UUID>, JpaSpec
 
     boolean existsBySlug(String slug);
 
+    long countByIsActiveTrue();
+
     /**
      * Pragmatic search: case-insensitive ILIKE trên name + description + long_description.
      * Đơn giản, không cần migration, hoạt động tốt cho catalog Việt (VN dictionary cho
