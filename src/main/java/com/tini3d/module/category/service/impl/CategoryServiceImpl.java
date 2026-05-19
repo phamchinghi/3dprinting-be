@@ -8,10 +8,13 @@ import com.tini3d.module.category.dto.UpdateCategoryRequest;
 import com.tini3d.module.category.entity.Category;
 import com.tini3d.module.category.mapper.CategoryMapper;
 import com.tini3d.module.category.repository.CategoryRepository;
+import com.tini3d.config.CacheConfig;
 import com.tini3d.module.category.service.CategoryService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +36,7 @@ public class CategoryServiceImpl implements CategoryService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = CacheConfig.CACHE_CATEGORIES, key = "'all'")
     public List<CategoryResponse> listAll() {
         return categoryRepository.findAllByOrderBySortOrderAscNameViAsc()
                 .stream()
@@ -51,6 +55,7 @@ public class CategoryServiceImpl implements CategoryService {
     // ── Admin write ──────────────────────────────────────────────────────────
 
     @Override
+    @CacheEvict(value = CacheConfig.CACHE_CATEGORIES, allEntries = true)
     public CategoryResponse create(CreateCategoryRequest request) {
         // VALIDATE — slug uniqueness
         if (categoryRepository.existsBySlug(request.getSlug())) {
@@ -72,6 +77,7 @@ public class CategoryServiceImpl implements CategoryService {
     }
 
     @Override
+    @CacheEvict(value = CacheConfig.CACHE_CATEGORIES, allEntries = true)
     public CategoryResponse update(UUID id, UpdateCategoryRequest request) {
         // INITIALIZE
         Category category = categoryRepository.findById(id)
@@ -90,6 +96,7 @@ public class CategoryServiceImpl implements CategoryService {
     }
 
     @Override
+    @CacheEvict(value = CacheConfig.CACHE_CATEGORIES, allEntries = true)
     public void delete(UUID id) {
         // VALIDATE — category must exist + must have no products (FK NO ACTION)
         if (!categoryRepository.existsById(id)) {

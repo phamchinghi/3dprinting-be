@@ -15,8 +15,11 @@ import com.tini3d.module.product.entity.ProductTag;
 import com.tini3d.module.product.mapper.ProductMapper;
 import com.tini3d.module.product.repository.ProductRepository;
 import com.tini3d.module.product.repository.ProductTagRepository;
+import com.tini3d.config.CacheConfig;
 import com.tini3d.module.product.service.ProductService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -72,6 +75,7 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = CacheConfig.CACHE_PRODUCTS, key = "'slug:' + #slug")
     public ProductResponse getActiveBySlug(String slug) {
         Product product = productRepository.findBySlugAndIsActiveTrue(slug)
                 .orElseThrow(() -> new AppException(ErrorCode.PRODUCT_NOT_FOUND));
@@ -96,6 +100,7 @@ public class ProductServiceImpl implements ProductService {
     // ── Admin write ──────────────────────────────────────────────────────────
 
     @Override
+    @CacheEvict(value = CacheConfig.CACHE_PRODUCTS, allEntries = true)
     public ProductResponse create(CreateProductRequest request) {
         // VALIDATE — slug uniqueness + category exists
         if (productRepository.existsBySlug(request.getSlug())) {
@@ -126,6 +131,7 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    @CacheEvict(value = CacheConfig.CACHE_PRODUCTS, allEntries = true)
     public ProductResponse update(UUID id, UpdateProductRequest request) {
         // INITIALIZE
         Product product = productRepository.findById(id)
@@ -158,6 +164,7 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    @CacheEvict(value = CacheConfig.CACHE_PRODUCTS, allEntries = true)
     public void delete(UUID id) {
         // VALIDATE
         if (!productRepository.existsById(id)) {
@@ -171,6 +178,7 @@ public class ProductServiceImpl implements ProductService {
     // ── Admin tag ops ────────────────────────────────────────────────────────
 
     @Override
+    @CacheEvict(value = CacheConfig.CACHE_PRODUCTS, allEntries = true)
     public ProductResponse addTag(UUID productId, AddTagRequest request) {
         // INITIALIZE + VALIDATE
         Product product = productRepository.findById(productId)
@@ -189,6 +197,7 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    @CacheEvict(value = CacheConfig.CACHE_PRODUCTS, allEntries = true)
     public ProductResponse removeTag(UUID productId, String tag) {
         // INITIALIZE + VALIDATE
         Product product = productRepository.findById(productId)

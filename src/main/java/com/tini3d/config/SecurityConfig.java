@@ -46,6 +46,10 @@ public class SecurityConfig {
                         // ── Guest checkout: POST /api/orders allowed without auth ─────
                         // GET /api/orders/** vẫn yêu cầu authenticated (own-orders) phía dưới
                         .requestMatchers("POST", "/api/orders").permitAll()
+                        // ── Payment (P3-2): guest có thể tạo payment URL + IPN public ─
+                        .requestMatchers("/api/payments/**").permitAll()
+                        // ── WebSocket handshake (P4-2) ────────────────────────────────
+                        .requestMatchers("/ws/**").permitAll()
                         // ── Docs + infra ──────────────────────────────────────────────
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/api-docs/**").permitAll()
                         .requestMatchers("/actuator/health").permitAll()
@@ -82,8 +86,8 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(List.of(
-                "http://localhost:5173",   // storefront
-                "http://localhost:5174"    // admin dashboard
+                "http://localhost:5174",   // storefront
+                "http://localhost:5175"    // admin dashboard
         ));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
         config.setAllowedHeaders(List.of("*"));

@@ -109,6 +109,22 @@
             <version>${minio.version}</version>
         </dependency>
 
+        <!-- ─── WebSocket + STOMP (P4-2) ─────────────────────────────── -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-websocket</artifactId>
+        </dependency>
+
+        <!-- ─── Actuator + Prometheus metrics (P4-1) ─────────────────── -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
+
         <!-- ─── API Docs ─────────────────────────────────────────────── -->
         <dependency>
             <groupId>org.springdoc</groupId>
