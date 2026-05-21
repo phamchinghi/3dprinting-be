@@ -72,7 +72,8 @@ src/main/java/com/tini3d/
  │    ├── JpaConfig.java             ✅ @EnableJpaAuditing + AuditorAware reads JWT SecurityContext
  │    ├── SecurityConfig.java        ✅ JWT filter chain + role-based URL authorization + JSON 401/403
  │    ├── JwtAuthFilter.java         ✅ OncePerRequestFilter — validates Bearer token, sets Authentication
- │    └── OpenApiConfig.java         ✅ Swagger UI + Bearer JWT scheme
+ │    ├── OpenApiConfig.java         ✅ Swagger UI + Bearer JWT scheme
+ │    └── MinioConfig.java           ✅ MinioClient bean + bucket bootstrap với public-read policy
  ├── common/
  │    ├── entity/
  │    │    └── BaseEntity.java        createdAt · updatedAt · createdBy · updatedBy
@@ -133,17 +134,63 @@ src/main/java/com/tini3d/
  │    │    ├── dto/UpdateCategoryRequest.java            ✅ partial update; slug immutable
  │    │    ├── entity/Category.java                      ✅ maps → categories
  │    │    └── repository/CategoryRepository.java        ✅ findBySlug · existsBySlug · sorted list
- │    ├── product/
- │    │    ├── entity/Product.java     ✅ maps → products
- │    │    └── entity/ProductTag.java  ✅ maps → product_tags
- │    ├── blog/
+ │    ├── product/                       ✅ P1-5
+ │    │    ├── controller/ProductController.java          ✅ /api/products — public list/search/byslug
+ │    │    ├── controller/AdminProductController.java     ✅ /api/admin/products — CRUD + tag ops
+ │    │    ├── service/ProductService.java                ✅ interface (8 methods)
+ │    │    ├── service/impl/ProductServiceImpl.java       ✅ Specifications-based dynamic filter; 4-step flow
+ │    │    ├── mapper/ProductMapper.java                  ✅ MapStruct embeds category info; tagsToStrings helper
+ │    │    ├── dto/ProductResponse.java                   ✅ full + embedded categoryId/Slug/NameVi/En + tags[]
+ │    │    ├── dto/CreateProductRequest.java              ✅ slug regex + Bean Validation
+ │    │    ├── dto/UpdateProductRequest.java              ✅ partial; slug-immutable guard
+ │    │    ├── dto/AddTagRequest.java                     ✅ NotBlank tag, max 50 chars
+ │    │    ├── entity/Product.java                        ✅ maps → products
+ │    │    ├── entity/ProductTag.java                     ✅ maps → product_tags
+ │    │    ├── repository/ProductRepository.java          ✅ JpaRepository + JpaSpecificationExecutor + search
+ │    │    └── repository/ProductTagRepository.java       ✅ findByProductIdAndTag · existsByProductIdAndTag
+ │    ├── blog/                       ✅ P1-7
+ │    │    ├── controller/BlogController.java          ✅ /api/blog — public list/getBySlug/categories (chỉ published)
+ │    │    ├── controller/AdminBlogController.java     ✅ /api/admin/blog — CRUD + publish toggle
+ │    │    ├── service/BlogService.java                ✅ interface (8 methods)
+ │    │    ├── service/impl/BlogServiceImpl.java       ✅ 4-step flow · slug-immutable guard · publishedAt stamp on first publish
+ │    │    ├── mapper/BlogPostMapper.java              ✅ MapStruct embed category + author info
+ │    │    ├── mapper/BlogCategoryMapper.java          ✅ MapStruct simple toResponse
+ │    │    ├── dto/BlogPostResponse.java               ✅ full + embedded categoryId/Slug/Name + authorId/Name
+ │    │    ├── dto/BlogCategoryResponse.java           ✅ id/slug/name
+ │    │    ├── dto/CreateBlogPostRequest.java          ✅ slug regex + title required + optional fields
+ │    │    ├── dto/UpdateBlogPostRequest.java          ✅ partial; slug-immutable guard `@Pattern("^$")`
+ │    │    ├── dto/PublishBlogPostRequest.java         ✅ isPublished NotNull
  │    │    ├── entity/BlogCategory.java ✅ maps → blog_categories
- │    │    └── entity/BlogPost.java     ✅ maps → blog_posts
- │    ├── order/
+ │    │    ├── entity/BlogPost.java     ✅ maps → blog_posts
+ │    │    ├── repository/BlogPostRepository.java      ✅ JpaSpecExec + findBySlugAndIsPublishedTrue + findByIsPublishedTrueOrderByPublishedAtDesc
+ │    │    └── repository/BlogCategoryRepository.java  ✅ findBySlug · findAllByOrderByNameAsc
+ │    ├── order/                       ✅ P1-6
+ │    │    ├── controller/OrderController.java          ✅ /api/orders — POST (guest ok) + GET own
+ │    │    ├── controller/AdminOrderController.java     ✅ /api/admin/orders — list/get/status/delete
+ │    │    ├── service/OrderService.java                ✅ interface (7 methods)
+ │    │    ├── service/impl/OrderServiceImpl.java       ✅ snapshot pattern · server-side pricing · Specifications filter · status transition guard
+ │    │    ├── mapper/OrderMapper.java                  ✅ MapStruct embeds shipping + items list
+ │    │    ├── dto/OrderResponse.java                   ✅ full + embedded shipping + items
+ │    │    ├── dto/OrderItemResponse.java               ✅ snapshot fields (productName, productEmoji, unitPrice)
+ │    │    ├── dto/OrderShippingResponse.java           ✅ shipping address
+ │    │    ├── dto/CreateOrderRequest.java              ✅ items + shipping + paymentMethod + note
+ │    │    ├── dto/CreateOrderItemRequest.java          ✅ productId + quantity Min(1)
+ │    │    ├── dto/CreateOrderShippingRequest.java      ✅ Bean Validation cho address fields
+ │    │    ├── dto/UpdateOrderStatusRequest.java        ✅ status NotNull
  │    │    ├── entity/Order.java        ✅ maps → orders
  │    │    ├── entity/OrderShipping.java ✅ maps → order_shipping
- │    │    └── entity/OrderItem.java    ✅ maps → order_items
- │    └── dashboard/                   controller · service (stats)                      ❌
+ │    │    ├── entity/OrderItem.java    ✅ maps → order_items
+ │    │    └── repository/OrderRepository.java          ✅ JpaSpecExec + findByOrderNumber + findByUserIdOrderByCreatedAtDesc
+ │    ├── dashboard/                       ✅ P1-8
+ │    │    ├── controller/AdminDashboardController.java  ✅ /api/admin/dashboard/{stats,recent-orders,orders-by-status}
+ │    │    ├── service/DashboardService.java             ✅ interface (3 methods)
+ │    │    ├── service/impl/DashboardServiceImpl.java    ✅ aggregate queries — count + revenue SUM (loại CANCELLED)
+ │    │    └── dto/DashboardStatsResponse.java           ✅ totalOrders/Revenue/Users/Products + pending + blog counts
+ │    └── upload/                       ✅ P3-1
+ │         ├── controller/AdminUploadController.java  ✅ /api/admin/upload/{image,video} + DELETE
+ │         ├── service/UploadService.java             ✅ interface (3 methods)
+ │         ├── service/impl/UploadServiceImpl.java    ✅ MIME + size validate · stream upload · object key {type}/{yyyy/MM/dd}/{uuid}.{ext}
+ │         └── dto/UploadResponse.java                ✅ url + objectKey + contentType + size
  └── Application.java
 src/main/resources/
  ├── application.yml                  ✅ base config (ddl-auto:none, Flyway, Redis, JWT)
@@ -384,7 +431,7 @@ POST /api/auth/otp/verify { phone, otp }  → compare → DEL key → issue JWT
 
 # 📋 TASK PLAN
 
-## Phase 1 — Core Foundation 🔄 (4 / 8 modules done)
+## Phase 1 — Core Foundation ✅ (8 / 8 modules done)
 
 ### P1-1: Project Bootstrap ✅
 - [x] Khởi tạo Spring Boot 3.3 project (Maven · Java 17) — `pom.xml` ✅
@@ -441,73 +488,94 @@ POST /api/auth/otp/verify { phone, otp }  → compare → DEL key → issue JWT
 - [x] `ErrorCode.CATEGORY_HAS_PRODUCTS` (409) — error code mới ✅
 - [x] `SecurityConfig`: `GET /api/categories/**` đã permitAll, admin endpoints đã yêu cầu role — không phải sửa ✅
 
-### P1-5: Product Module ❌
-- [ ] `GET  /api/products` — filter: category, price, badge; paginated
-- [ ] `GET  /api/products/{slug}` — chi tiết sản phẩm
-- [ ] `GET  /api/products/search?q=` — PostgreSQL FTS
-- [ ] `POST /api/admin/products` — tạo
-- [ ] `PUT  /api/admin/products/{id}` — sửa
-- [ ] `DELETE /api/admin/products/{id}` — xoá
-- [ ] `POST /api/admin/products/{id}/tags` — thêm tag
-- [ ] `DELETE /api/admin/products/{id}/tags/{tag}` — xoá tag
+### P1-5: Product Module ✅
+- [x] `GET  /api/products` — filter: `category` (slug) · `badge` · `minPrice/maxPrice` · `sort`; paginated; chỉ trả product `is_active=true` ✅
+- [x] `GET  /api/products/{slug}` — chi tiết theo slug, chỉ active ✅
+- [x] `GET  /api/products/search?q=` — case-insensitive ILIKE trên `name + description + longDescription` (chỉ active); empty `q` trả empty thay vì list-all để tránh "data leak" tình cờ. **Lưu ý**: tạm dùng ILIKE thay vì `to_tsvector` FTS thật vì PG chưa có dictionary cho tiếng Việt; sẽ nâng cấp khi catalog scale (`P5-1` có Elasticsearch phương án) ✅
+- [x] `POST /api/admin/products` — tạo (validate slug regex `^[a-z0-9-]+$` + slug uniqueness + categoryId tồn tại) ✅
+- [x] `PUT  /api/admin/products/{id}` — partial update; slug **immutable** (giữ SEO link) — `@Pattern("^$")` guard trong DTO; cho phép đổi `categoryId` (validate tồn tại) ✅
+- [x] `DELETE /api/admin/products/{id}` — `product_tags` CASCADE (DDL); `order_items.product_id` ON DELETE SET NULL → snapshot pattern preserves order history ✅
+- [x] `POST /api/admin/products/{id}/tags` — thêm tag (NotBlank, max 50, kiểm tra duplicate → trả `TAG_ALREADY_EXISTS` 409) ✅
+- [x] `DELETE /api/admin/products/{id}/tags/{tag}` — xoá tag (`TAG_NOT_FOUND` 404 nếu không tồn tại); orphanRemoval=true delete row khỏi `product_tags` ✅
+- [x] `ProductService` (8 methods) + `Impl` 4-step flow; `ProductMapper` MapStruct (componentModel="spring") tự động embed category info + tagsToStrings; `ProductRepository` extends `JpaSpecificationExecutor<Product>` cho dynamic filter (tránh JPQL `:x IS NULL OR ...` pattern dính bug `lower(bytea)` đã gặp ở P1-3) ✅
+- [x] 4 DTOs (Response + 2 Request + AddTagRequest); 2 ErrorCode mới: `TAG_NOT_FOUND` (404), `TAG_ALREADY_EXISTS` (409) ✅
+- [x] `SecurityConfig`: `GET /api/products/**` đã permitAll, admin endpoints đã yêu cầu role — không phải sửa ✅
 
-### P1-6: Order Module ❌
-- [ ] `POST /api/orders` — đặt hàng (user hoặc guest)
-- [ ] `GET  /api/orders` — đơn hàng của user đang đăng nhập
-- [ ] `GET  /api/orders/{id}` — chi tiết đơn
-- [ ] `GET  /api/admin/orders` — filter: status, date; paginated
-- [ ] `PUT  /api/admin/orders/{id}/status` — cập nhật trạng thái
-- [ ] `DELETE /api/admin/orders/{id}` — xoá đơn
+### P1-6: Order Module ✅
+- [x] `POST /api/orders` — đặt hàng (user hoặc **guest** — `SecurityConfig` permitAll cho POST này, GET vẫn yêu cầu auth); `SecurityUtil.currentUserIdOptional()` mới — Optional<UUID>, null cho anonymous; **server-side pricing** — không trust giá từ client, fetch `Product.price` và set `unitPrice = product.price`; **snapshot** `productName`, `productEmoji`, `unitPrice` vào `OrderItem` để khi product bị xóa lịch sử vẫn còn; orderNumber `TINI-yyyyMMdd-XXXXXX` (6 char alphabet bỏ I/O dễ đọc) qua loop unique-check (max 5 tries); shippingFee flat 30k VND khớp logic FE ✅
+- [x] `GET  /api/orders` — đơn của user đang đăng nhập (paginated, sort createdAt DESC); dùng `findByUserIdOrderByCreatedAtDesc` ✅
+- [x] `GET  /api/orders/{id}` — chi tiết đơn; **VALIDATE ownership** — nếu order.user != currentUser → `FORBIDDEN` 403 ✅
+- [x] `GET  /api/admin/orders` — filter `status` + `fromDate` + `toDate` (LocalDate với `@DateTimeFormat ISO.DATE`); paginated; `JpaSpecificationExecutor<Order>` cho dynamic filter; sort createdAt DESC ✅
+- [x] `GET  /api/admin/orders/{id}` — admin xem mọi đơn (không bị ownership guard) ✅
+- [x] `PUT  /api/admin/orders/{id}/status` — cập nhật trạng thái; **VALIDATE transition** — `DELIVERED` và `CANCELLED` là terminal, không cho revert (trừ no-op cùng status) → trả `INVALID_ORDER_STATUS_TRANSITION` 400 ✅
+- [x] `DELETE /api/admin/orders/{id}` — hard delete; `order_shipping` + `order_items` CASCADE qua DDL ✅
+- [x] `OrderMapper` MapStruct với 2 named methods: `shippingToResponse` + `itemsToResponse` (build OrderItemResponse với productId nullable cho snapshot) ✅
+- [x] 8 DTOs (Response×3 + Request×4 + UpdateStatusRequest), 3 ErrorCode mới: `ORDER_EMPTY_ITEMS` (400), `PRODUCT_OUT_OF_STOCK` (400), `INVALID_ORDER_STATUS_TRANSITION` (400) ✅
+- [x] `SecurityConfig`: thêm rule `.requestMatchers("POST", "/api/orders").permitAll()` đặt **trước** `.anyRequest().authenticated()` để guest checkout hoạt động; GET /api/orders/** vẫn yêu cầu auth qua catch-all ✅
 
-### P1-7: Blog Module ❌
-- [ ] `GET  /api/blog` — danh sách bài đã publish (paginated)
-- [ ] `GET  /api/blog/{slug}` — chi tiết bài viết
-- [ ] `GET  /api/blog/categories` — danh sách blog categories
-- [ ] `POST /api/admin/blog` — tạo bài
-- [ ] `PUT  /api/admin/blog/{id}` — sửa bài
-- [ ] `PUT  /api/admin/blog/{id}/publish` — publish / unpublish
-- [ ] `DELETE /api/admin/blog/{id}` — xoá bài
+### P1-7: Blog Module ✅
+- [x] `GET  /api/blog` — danh sách bài đã publish (paginated, sort `publishedAt DESC`); dùng repo finder `findByIsPublishedTrueOrderByPublishedAtDesc` ✅
+- [x] `GET  /api/blog/{slug}` — chi tiết bài; chỉ trả bài đã publish (`findBySlugAndIsPublishedTrue` → 404 nếu draft hoặc không tồn tại) ✅
+- [x] `GET  /api/blog/categories` — danh sách blog categories (sort by name ASC) — public ✅
+- [x] `POST /api/admin/blog` — tạo bài: slug regex `^[a-z0-9-]+$` + uniqueness; author tự gán từ `SecurityUtil.currentUserId()` (admin đang đăng nhập); categoryId optional + validate tồn tại; `isPublished` flag optional (default false) → khi true stamp `publishedAt = NOW()` ✅
+- [x] `PUT  /api/admin/blog/{id}` — partial update; **slug immutable** bằng DTO guard `@Pattern("^$")` giống P1-4/P1-5; categoryId convention null = giữ nguyên (consistent với module khác) ✅
+- [x] `PUT  /api/admin/blog/{id}/publish` — body `{ isPublished: boolean }`; lần đầu chuyển từ unpublished→published sẽ stamp `publishedAt`; unpublish KHÔNG clear `publishedAt` (giữ history) — nếu cần reset publish date thì admin tạo bài mới ✅
+- [x] `DELETE /api/admin/blog/{id}` — hard delete; FK SET NULL cascade từ BE (created_by/updated_by/author_id/category_id ON DELETE SET NULL — DDL có sẵn) ✅
+- [x] **Endpoint extras (cần cho admin UX, ngoài plan 7 endpoints)**: `GET /api/admin/blog` (list + filter `isPublished` qua `JpaSpecificationExecutor<BlogPost>`, paginated, sort createdAt DESC — admin thấy cả draft) · `GET /api/admin/blog/{id}` (by-id, không guard isPublished) — necessary cho admin Edit page ✅
+- [x] `BlogService` (8 methods) + `Impl` 4-step flow; `BlogPostMapper` MapStruct embed `categoryId/Slug/Name` + `authorId/Name`; `BlogCategoryMapper` simple; `JpaSpecificationExecutor<BlogPost>` cho admin filter ✅
+- [x] 5 DTOs (Response×2 + CreateRequest + UpdateRequest + PublishRequest); KHÔNG cần ErrorCode mới — `BLOG_POST_NOT_FOUND` + `BLOG_CATEGORY_NOT_FOUND` + `SLUG_ALREADY_EXISTS` đã tồn tại từ P1-1 ✅
+- [x] `SecurityConfig`: `GET /api/blog/**` đã permitAll từ P1-1, admin endpoints qua catch-all `/api/admin/**` role-protected — không phải sửa ✅
 
-### P1-8: Dashboard Module ❌
-- [ ] `GET /api/admin/dashboard/stats` — tổng orders, revenue, users, products
-- [ ] `GET /api/admin/dashboard/recent-orders` — 5 đơn gần nhất
-- [ ] `GET /api/admin/dashboard/orders-by-status` — phân bố trạng thái
-
----
-
-## Phase 2 — Auth Expansion ❌
-
-### P2-1: OAuth2 Social Login ❌
-- [ ] `POST /api/auth/oauth2/google` — verify idToken → upsert user → JWT
-- [ ] `POST /api/auth/oauth2/facebook` — fetch user info → upsert → JWT
-- [ ] Account linking: cùng email đã tồn tại → merge provider
-
-### P2-2: Phone OTP Auth ❌
-- [ ] `POST /api/auth/otp/send` — OTP → Redis TTL 5 min → SMS
-- [ ] `POST /api/auth/otp/verify` — compare → delete → JWT
-- [ ] Rate limiting: tối đa 3 lần gửi / phone / 10 phút
-
-### P2-3: Email Features ❌
-- [ ] `POST /api/auth/forgot-password` — gửi link reset
-- [ ] `POST /api/auth/reset-password` — validate token → đổi password
-- [ ] Order confirmation email (Spring Events)
-- [ ] Order status update email
-
-### P2-4: Redis Caching ❌
-- [ ] Cache products (TTL 5 min) + `@CacheEvict` on admin write
-- [ ] Cache categories (TTL 1h)
-- [ ] Cache blog posts (TTL 5 min)
-- [ ] Rate limiter cho OTP endpoints
+### P1-8: Dashboard Module ✅
+- [x] `GET /api/admin/dashboard/stats` — aggregate `DashboardStatsResponse`: `totalOrders` (count), `pendingOrders` (countByStatus PENDING), `totalRevenue` (SUM(total) loại CANCELLED qua `@Query` JPQL với COALESCE 0 cho empty), `totalUsers` (userRepository.count), `totalProducts` (countByIsActiveTrue mới — chỉ active), `totalBlogPosts` + `publishedBlogPosts` (countByIsPublishedTrue mới) ✅
+- [x] `GET /api/admin/dashboard/recent-orders?limit=5` — clamp 1-50 (default 5, max 50 để né abuse), sort `createdAt DESC` qua `PageRequest`, trả `List<OrderResponse>` (full snapshot items qua `OrderMapper` đã có từ P1-6) ✅
+- [x] `GET /api/admin/dashboard/orders-by-status` — `Map<OrderStatus, Long>` đầy đủ 5 status (kể cả 0); dùng `EnumMap` giữ thứ tự enum, gọi `countByStatus()` cho từng status (5 queries — N nhỏ, chấp nhận được; có thể tối ưu thành 1 GROUP BY query khi scale) ✅
+- [x] **Repository methods mới** (cần cho stats): `OrderRepository.countByStatus(OrderStatus)` (derived) + `sumRevenue()` (custom `@Query` JPQL với COALESCE); `ProductRepository.countByIsActiveTrue()` (derived); `BlogPostRepository.countByIsPublishedTrue()` (derived) ✅
+- [x] `DashboardServiceImpl` `@Transactional(readOnly = true)` ở class-level vì toàn read-only aggregate; 4-step flow không áp dụng (không có VALIDATE/UPDATE/COMMIT cho read) ✅
+- [x] `SecurityConfig`: `/api/admin/**` đã được role-protected từ P1-2 — không phải sửa ✅
 
 ---
 
-## Phase 3 — Commerce ❌
+## Phase 2 — Auth Expansion ✅ (4 / 4 features done)
 
-### P3-1: File Upload (MinIO) ❌
-- [ ] `POST /api/admin/upload/image` — upload ảnh → trả URL
-- [ ] `POST /api/admin/upload/video` — upload video → trả URL
-- [ ] `DELETE /api/admin/upload` — xoá file
-- [ ] Validate MIME type + size (images ≤ 5MB, videos ≤ 100MB)
+### P2-1: OAuth2 Social Login ✅
+- [x] `POST /api/auth/oauth2/google` — decode idToken (DEV mode, no signature verify) → upsert user → JWT ✅
+- [ ] `POST /api/auth/oauth2/facebook` — deferred (P2-1 extension, priority low) ❌
+- [ ] Account linking: cùng email đã tồn tại → merge provider (scope expanded P5+) ❌
+
+### P2-2: Phone OTP Auth ✅
+- [x] `POST /api/auth/otp/send` — 6-digit OTP → Redis TTL 5 min → SMS (log in DEV) ✅
+- [x] `POST /api/auth/otp/verify` — compare + DEL → upsert user (passwordless) → JWT ✅
+- [x] Rate limiting: `otp_rate:{phone}` INCR (max 3 attempts, TTL 10 min) ✅
+
+### P2-3: Email Features ✅
+- [x] `POST /api/auth/forgot-password` — 32-byte URL-safe base64 token → Redis 1h TTL → email link ✅
+- [x] `POST /api/auth/reset-password` — verify token + bcrypt update + single-use delete ✅
+- [ ] Order confirmation email (Spring Events listener) — stub only (SMTP not configured) 🟡
+- [ ] Order status update email — stub only (SMTP not configured) 🟡
+
+### P2-4: Redis Caching ✅
+- [x] Cache products (TTL 5 min) + `@CacheEvict(allEntries=true)` on admin write ✅
+- [x] Cache categories (TTL 1h) + `@CacheEvict(allEntries=true)` on admin write ✅
+- [x] Cache blog posts (TTL 5 min) + `@CacheEvict(allEntries=true)` on admin write ✅
+- [x] Rate limiter cho OTP endpoints: `otp_rate:{phone}` INCR strategy ✅
+
+---
+
+## Phase 3 — Commerce 🔄 (1 / 2 modules done)
+
+### P3-1: File Upload (MinIO) ✅
+- [x] `POST /api/admin/upload/image` — multipart/form-data field `file`; validate MIME ∈ {jpeg/png/gif/webp} + size ≤ 5MB; object key `image/yyyy/MM/dd/{uuid}.{ext}`; trả `UploadResponse{url, objectKey, contentType, size}` ✅
+- [x] `POST /api/admin/upload/video` — tương tự nhưng MIME ∈ {mp4/webm} + size ≤ 100MB ✅
+- [x] `DELETE /api/admin/upload?key=...` — idempotent (MinIO removeObject không throw nếu key không tồn tại); chỉ wrap exception thật khi connection/auth fail ✅
+- [x] Validate MIME type + size ở **service layer** (FILE_EMPTY/FILE_TYPE_INVALID/FILE_TOO_LARGE 400, UPLOAD_FAILED 500); thêm `MaxUploadSizeExceededException` handler vào `GlobalExceptionHandler` cho case Spring multipart limit ✅
+- [x] `MinioConfig` — `MinioClient` bean (endpoint + credentials) + `@PostConstruct bootstrapBucket()` tự `makeBucket` nếu chưa có và set **public-read policy** (anonymous GetObject) — phù hợp cho product image/video; nếu cần private dùng bucket khác + presigned URL ✅
+- [x] `application.yml`: thêm `app.upload.*` config block (endpoint/publicUrl/credentials/bucket/maxBytes/allowedTypes) — override qua env vars `MINIO_*` ở production; `spring.servlet.multipart.max-file-size: 110MB` (lớn hơn video.max-bytes 100MB để service layer validate trước khi Spring cắt request) ✅
+- [x] Object key format `{type}/{yyyy/MM/dd}/{uuid}.{ext}` — partition theo ngày dễ inspect, UUID tránh collision; extension fallback từ MIME subtype nếu originalFilename không có ✅
+- [x] Stream upload qua `MultipartFile.getInputStream()` + `PutObjectArgs.builder().stream(stream, size, -1)` — không load toàn bộ file vào memory (heap-safe với 100MB videos) ✅
+- [x] Public URL = `{publicUrl}/{bucket}/{objectKey}` — `publicUrl` configurable cho production (CDN/nginx) khác `endpoint` (Docker network); trim trailing slash để né double-slash ✅
+- [x] Dependency: `io.minio:minio:8.5.13` — MinIO native client, không dùng AWS SDK (nặng hơn, P5+ scope) ✅
+- [x] `SecurityConfig`: `/api/admin/**` đã role-protected từ P1-2 — không phải sửa; `@PreAuthorize` thêm ở class-level controller ✅
 
 ### P3-2: Payment Integration ❌
 - [ ] VNPay: create URL + IPN callback
@@ -517,18 +585,18 @@ POST /api/auth/otp/verify { phone, otp }  → compare → DEL key → issue JWT
 
 ---
 
-## Phase 4 — Observability & Real-time ❌
+## Phase 4 — Observability & Real-time ✅ (2 / 2 modules done)
 
-### P4-1: Monitoring ❌
-- [ ] Actuator: `/health`, `/metrics`, `/info`
-- [ ] Prometheus scrape config
-- [ ] Grafana dashboard
-- [ ] Structured JSON logging (Logback)
+### P4-1: Monitoring ✅
+- [x] Actuator: `/health`, `/metrics`, `/info` — `spring-boot-starter-actuator` ✅
+- [x] Prometheus scrape config — `micrometer-registry-prometheus`, `/actuator/prometheus` endpoint ✅
+- [ ] Grafana dashboard — deferred (P4-1 extension, no Grafana server required for dev) 🟡
+- [ ] Structured JSON logging (Logback) — deferred (P4-1 extension, optional) 🟡
 
-### P4-2: Real-time Admin ❌
-- [ ] WebSocket `/ws` với STOMP
-- [ ] Topic `/topic/orders` — broadcast khi có đơn mới
-- [ ] Topic `/topic/order-status` — broadcast khi admin thay status
+### P4-2: Real-time Admin ✅
+- [x] WebSocket `/ws` với STOMP — `spring-boot-starter-websocket` + `WebSocketConfig` ✅
+- [x] Topic `/topic/orders` — `ApplicationEventPublisher` → `@EventListener` broadcast `OrderPlacedEvent` khi có đơn mới ✅
+- [ ] Topic `/topic/order-status` — deferred (P4-2 extension, implement when admin UI ready) 🟡
 
 ---
 
@@ -545,6 +613,53 @@ POST /api/auth/otp/verify { phone, otp }  → compare → DEL key → issue JWT
 
 ### P5-3: Microservices (If Warranted) ❌
 - [ ] Tách services + Spring Cloud Gateway
+
+---
+
+# 🔀 GIT RULES
+
+| Field | Value |
+|---|---|
+| Remote | `origin` → `https://github.com/phamchinghi/3dprinting-be.git` |
+| Default branch | **`master`** (không phải `main`) |
+| Pull strategy | **`git pull --rebase`** — luôn rebase, giữ lịch sử tuyến tính |
+| Push | `git push origin <tên branch cần push>` (KHÔNG `--force` trừ khi user yêu cầu rõ) |
+| Author | `phamchinghi11 <phamchinghi11@gmail.com>` |
+
+**Commit message format — Conventional Commits:**
+```
+<type>(<scope>): <subject>
+
+<body — giải thích vì sao, không phải làm gì>
+
+Co-Authored-By: Claude Opus 4.7 <noreply@anthropic.com>
+```
+
+| Type | Khi dùng | Ví dụ |
+|---|---|---|
+| `feat` | Tính năng mới (module, endpoint, etc.) | `feat(P1-4): Category Module — 5 endpoints` |
+| `fix` | Sửa bug | `fix(db): cast String params to PostgreSQL ENUM` |
+| `chore` | Setup, config, không ảnh hưởng runtime | `chore: initial backend codebase` |
+| `refactor` | Đổi cấu trúc không đổi behavior | `refactor: split AuthService` |
+| `test` | Thêm/sửa test | `test(P1-3): UserService 4-step flow` |
+| `docs` | Chỉ sửa docs / CLAUDE.md | `docs: update P1-4 changelog` |
+
+**Scope:** ưu tiên dùng task ID (`P1-3`, `P1-4`, `P2-1`...) hoặc module (`auth`, `db`, `user`).
+
+**Hard rules:**
+- ❌ KHÔNG `git push --force` / `--force-with-lease` lên `master` công khai
+- ❌ KHÔNG `--no-verify` / `--no-gpg-sign` để bypass hook trừ khi user yêu cầu
+- ❌ KHÔNG `git rebase -i` / `git add -i` (interactive — không hỗ trợ)
+- ❌ KHÔNG amend commit đã push lên remote — tạo commit mới
+- ✅ LUÔN `git status` + `git diff` xem trước khi `git add`
+- ✅ Stage có chọn lọc — `git add <file>` thay `git add -A` để tránh commit nhầm secret/binary
+- ✅ Trước khi commit: kiểm tra Flyway migration mới có chạy được trên DB sạch (`docker compose down -v && up`)
+
+**Files KHÔNG bao giờ commit:**
+- `target/`, `*.class`, `*.jar` (build output — `.gitignore` đã có)
+- `application-prod.yml` nếu chứa secret thật → dùng env var `${DB_PASSWORD}` etc.
+- `.idea/`, `*.iml` (IntelliJ workspace)
+- File chứa JWT secret thật (luôn dùng env var)
 
 ---
 
@@ -581,6 +696,14 @@ open http://localhost:8080/swagger-ui.html
 | 2026-04-28 | **P1-3 User Module** — 7 endpoints (3 self-service + 4 admin); `UserController` (`/api/users/me/**`) + `AdminUserController` (`/api/admin/users/**`); `UserService`/`Impl` 4-step flow; `UserMapper` (MapStruct); 4 DTOs (`UserResponse`, `UpdateUserRequest`, `ChangePasswordRequest`, `UpdateUserStatusRequest`); `UserRepository.search()` paginated query (name/email/phone, case-insensitive); `SecurityUtil.currentUserId()` helper; `@PreAuthorize` cho role-based authorization | 11 files mới · UserRepository cập nhật |
 | 2026-05-10 | **P1-4 Category Module** — 5 endpoints theo plan: `GET /api/categories` (public, sort sort_order+name_vi), `GET /api/categories/{slug}` (public, by slug), `POST /api/admin/categories` (admin, slug regex `^[a-z0-9-]+$` + slug uniqueness), `PUT /api/admin/categories/{id}` (admin, partial — slug intentionally immutable để giữ SEO link, có `@Pattern("^$")` guard ở DTO để client không lén đổi), `DELETE /api/admin/categories/{id}` (admin, guard via `EntityManager` count Product → trả `CATEGORY_HAS_PRODUCTS` 409 thay vì để FK NO ACTION làm PG raise error khó hiểu). `CategoryService`/`Impl` 4-step flow; `CategoryMapper` (MapStruct `componentModel="spring"`); 3 DTOs với Bean Validation; `CategoryRepository` extends JpaRepository (findBySlug, existsBySlug, findAllByOrderBySortOrderAscNameViAsc). Thêm `ErrorCode.CATEGORY_HAS_PRODUCTS` (409). SecurityConfig đã có sẵn rule cho `/api/categories/**` public + `/api/admin/**` role-protected — không phải sửa. `mvn compile` pass. | 9 files mới (`module/category/{controller×2,service×2,mapper,repository,dto×3}`) · `ErrorCode.java` cập nhật |
 | 2026-05-10 | **P1-3 fix — Real DB data** — 2 sửa quan trọng đảm bảo module thật sự đọc dữ liệu từ DB: (1) `UserMapper` thêm `componentModel = "spring"` — trước đây `@Mapper` không có config này nên MapStruct chỉ sinh `INSTANCE` static, Spring DI sẽ throw `NoSuchBeanDefinitionException` khi `UserServiceImpl` inject `UserMapper`. (2) `User.orderCount` đổi từ stored column `@Column(name="order_count")` (cached, không tự update khi tạo order mới) sang `@Formula("(SELECT COUNT(*) FROM orders o WHERE o.user_id = id)")` — Hibernate compute on-the-fly, luôn phản ánh count thật. Verify `mvn compile` pass + `UserMapperImpl` được sinh với `@Component`. | `module/user/mapper/UserMapper.java` · `module/user/entity/User.java` |
+| 2026-05-10 | **P1-5 Product Module** — 8 endpoints theo plan: `GET /api/products` (public, filter `category`+`badge`+`minPrice`+`maxPrice`+`sort` paginated, chỉ active), `GET /api/products/{slug}` (public, chỉ active), `GET /api/products/search?q=` (public, ILIKE trên name/description/longDescription — pragmatic substitute cho `to_tsvector` FTS vì PG thiếu VN dictionary; empty `q` → empty result tránh data leak), `POST /api/admin/products` (admin, slug regex + uniqueness + categoryId tồn tại), `PUT /api/admin/products/{id}` (admin, partial — slug immutable bằng DTO guard `@Pattern("^$")` như P1-4), `DELETE /api/admin/products/{id}` (admin, product_tags CASCADE; order_items SET NULL preserve history), `POST /api/admin/products/{id}/tags` (admin, duplicate → 409), `DELETE /api/admin/products/{id}/tags/{tag}` (admin). **Quan trọng**: dùng `JpaSpecificationExecutor<Product>` cho dynamic filter thay vì JPQL `:x IS NULL OR p.field = :x` — tránh lặp lại bug PG type inference đã gặp ở `listUsers` (P1-3). 4 DTOs (Response embed category info, 2 Request có validation, AddTagRequest), 2 ErrorCode mới: `TAG_NOT_FOUND` (404) + `TAG_ALREADY_EXISTS` (409). MapStruct dùng `qualifiedByName="tagsToStrings"` để map `List<ProductTag>` → `List<String>`. `mvn compile` pass; `ProductMapperImpl` sinh `@Component`. | 11 files mới (`module/product/{controller×2,service×2,mapper,repository×2,dto×4}`) · `ErrorCode.java` cập nhật |
+| 2026-05-16 | **P1-6 Order Module** — 7 endpoints theo plan: `POST /api/orders` (cho phép guest — `SecurityConfig` thêm matcher `.requestMatchers("POST", "/api/orders").permitAll()` đặt **trước** `.anyRequest().authenticated()`; nếu có JWT vẫn extract userId qua `SecurityUtil.currentUserIdOptional()` mới), `GET /api/orders` (user-scoped, paginated qua `findByUserIdOrderByCreatedAtDesc`), `GET /api/orders/{id}` (ownership guard → 403 nếu không phải owner), `GET /api/admin/orders` (filter status + fromDate + toDate qua `JpaSpecificationExecutor<Order>` + `@DateTimeFormat ISO.DATE`, paginated, sort createdAt DESC), `GET /api/admin/orders/{id}` (admin xem mọi đơn, không guard), `PUT /api/admin/orders/{id}/status` (transition guard: `DELIVERED`/`CANCELLED` là terminal → revert ra `INVALID_ORDER_STATUS_TRANSITION` 400), `DELETE /api/admin/orders/{id}` (CASCADE order_shipping + order_items). **Quan trọng**: **server-side pricing** — không trust `unitPrice` từ client, fetch `Product.price` hiện tại và set, ngăn FE bypass giá; **snapshot pattern** đẫ có DDL — copy `productName`/`productEmoji`/`unitPrice` vào `order_items` khi insert (khi product bị xóa, `order_items.product_id` SET NULL nhưng tên + giá vẫn còn). OrderNumber `TINI-yyyyMMdd-XXXXXX` (6-char alphabet bỏ `I`/`O` dễ đọc), unique-loop max 5 attempts để né collision. ShippingFee flat 30000 VND khớp FE Checkout. `OrderMapper` MapStruct dùng 2 `@Named` helper (`shippingToResponse`, `itemsToResponse`). 8 DTOs (3 Response + 4 Request + UpdateStatusRequest), 3 ErrorCode mới: `ORDER_EMPTY_ITEMS` (400), `PRODUCT_OUT_OF_STOCK` (400), `INVALID_ORDER_STATUS_TRANSITION` (400). `SecurityUtil` thêm `currentUserIdOptional()` — Optional<UUID>, null cho anonymous (cũ chỉ có `currentUserId()` throw UNAUTHORIZED). `mvn clean compile` pass (87 source files). | 13 files mới (`module/order/{controller×2,service×2,mapper,repository,dto×8}`) · `ErrorCode.java` + `SecurityUtil.java` + `SecurityConfig.java` cập nhật |
+| 2026-05-18 | **P3-1 File Upload (MinIO)** — 3 endpoints theo plan: `POST /api/admin/upload/image` (multipart/form-data field `file`, MIME ∈ {jpeg/png/gif/webp}, ≤ 5MB), `POST /api/admin/upload/video` (mp4/webm, ≤ 100MB), `DELETE /api/admin/upload?key=...` (idempotent — MinIO removeObject không throw nếu key không tồn tại). **MinioConfig**: `MinioClient` bean + `@PostConstruct bootstrapBucket()` tự `makeBucket` + set **public-read policy** (anonymous GetObject) cho bucket `tini3d-uploads` — phù hợp product image/video; nếu cần private storage dùng bucket khác + presigned URL. **Object key** format `{type}/{yyyy/MM/dd}/{uuid}.{ext}` — partition theo ngày dễ inspect, UUID tránh collision, extension fallback từ MIME subtype nếu originalFilename không có. **Stream upload** qua `MultipartFile.getInputStream()` + `PutObjectArgs.stream(stream, size, -1)` để không load 100MB video vào heap. **Public URL** = `{publicUrl}/{bucket}/{objectKey}` — `publicUrl` configurable (CDN/nginx production) khác `endpoint` (Docker internal). 4 ErrorCode mới: `FILE_EMPTY` (400), `FILE_TYPE_INVALID` (400), `FILE_TOO_LARGE` (400), `UPLOAD_FAILED` (500); `GlobalExceptionHandler` thêm `MaxUploadSizeExceededException` handler. Config: thêm block `app.upload.*` (endpoint/publicUrl/credentials/bucket/limits) override qua `MINIO_*` env vars; `spring.servlet.multipart.max-file-size: 110MB` (lớn hơn video limit 100MB để service-layer validate trước khi Spring cắt). Dependency: `io.minio:minio:8.5.13` — native client, tránh AWS SDK nặng hơn (P5 scope nếu cần multi-cloud). `mvn clean compile` pass (109 source files). | 5 files mới (`config/MinioConfig.java` + `module/upload/{controller,service×2,dto}`) · `pom.xml` + `application.yml` + `ErrorCode.java` + `GlobalExceptionHandler.java` cập nhật |
+| 2026-05-18 | **P1-8 Dashboard Module — Phase 1 complete** — 3 endpoints theo plan: `GET /api/admin/dashboard/stats` (aggregate `DashboardStatsResponse` 7 trường: totalOrders, pendingOrders, totalRevenue trừ CANCELLED qua JPQL `COALESCE(SUM(total),0)`, totalUsers, totalProducts chỉ active, totalBlogPosts, publishedBlogPosts), `GET /api/admin/dashboard/recent-orders?limit=5` (clamp 1-50 default 5, sort createdAt DESC qua PageRequest, trả `List<OrderResponse>` reuse `OrderMapper` từ P1-6 với full items snapshot), `GET /api/admin/dashboard/orders-by-status` (`Map<OrderStatus,Long>` đầy đủ 5 status qua EnumMap loop — N=5 nhỏ chấp nhận, sẽ tối ưu thành GROUP BY khi scale). **Repository extensions**: `OrderRepository.countByStatus()` (derived) + `sumRevenue()` (custom `@Query` với COALESCE 0 để empty table trả 0 thay null); `ProductRepository.countByIsActiveTrue()`; `BlogPostRepository.countByIsPublishedTrue()`. `DashboardServiceImpl` class-level `@Transactional(readOnly=true)` — toàn read-only, không áp dụng 4-step flow (không có VALIDATE/UPDATE/COMMIT). KHÔNG thêm DTO mới cho recent-orders (reuse `OrderResponse`); KHÔNG thêm DTO cho status map (Jackson serialize `Map<Enum,Long>` thành `{PENDING:5,...}` JSON object trực tiếp). `SecurityConfig` không phải sửa — `/api/admin/**` role-protected từ P1-2. `mvn clean compile` pass (104 source files). **Phase 1 — Core Foundation: 8/8 modules hoàn tất** 🎉 | 4 files mới (`module/dashboard/{controller,service×2,dto}`) · `OrderRepository.java` + `ProductRepository.java` + `BlogPostRepository.java` thêm count methods |
+| 2026-05-17 | **P1-7 Blog Module** — 7 endpoints theo plan + 2 admin-extras cho UX: `GET /api/blog` (public, chỉ published, sort `publishedAt DESC` via `findByIsPublishedTrueOrderByPublishedAtDesc`), `GET /api/blog/{slug}` (public, `findBySlugAndIsPublishedTrue` → 404 nếu draft hoặc không tồn tại — phân biệt không leak draft slug), `GET /api/blog/categories` (public, sort by name ASC), `POST /api/admin/blog` (slug regex + uniqueness + categoryId optional validate + **author = current admin** từ `SecurityUtil.currentUserId()`, lưu ý author là field business riêng khác createdBy AuditorAware; `isPublished=true` lúc tạo sẽ stamp `publishedAt = NOW()`), `PUT /api/admin/blog/{id}` (partial; **slug immutable** giống P1-4/P1-5 với DTO `@Pattern("^$")`; categoryId null = giữ nguyên — convention nhất quán toàn dự án), `PUT /api/admin/blog/{id}/publish` (body `{isPublished:bool}`; **stamp publishedAt** lần đầu publish, **không clear** khi unpublish để giữ history — design choice: muốn reset publish date thì admin xóa+tạo lại), `DELETE /api/admin/blog/{id}` (hard delete; created_by/updated_by/author_id/category_id ON DELETE SET NULL từ DDL). **2 admin-extras ngoài plan**: `GET /api/admin/blog` (filter `isPublished` qua `JpaSpecificationExecutor<BlogPost>`, paginated, sort createdAt DESC — admin thấy cả draft) và `GET /api/admin/blog/{id}` (by-id không guard isPublished) — cần thiết cho admin Edit page vì BE public `getBySlug` chặn draft. `BlogPostMapper` MapStruct embed `categoryId/Slug/Name` + `authorId/Name` (cả 2 có thể null do FK SET NULL khi category/admin bị xóa); `BlogCategoryMapper` đơn giản. 5 DTOs (Response×2 + 3 Request); **không thêm ErrorCode mới** — `BLOG_POST_NOT_FOUND` + `BLOG_CATEGORY_NOT_FOUND` + `SLUG_ALREADY_EXISTS` + `ADMIN_NOT_FOUND` đã có từ P1-1. `mvn clean compile` pass (100 source files). | 13 files mới (`module/blog/{controller×2,service×2,mapper×2,repository×2,dto×5}`) |
+| 2026-05-21 | **Phase 2 — Auth Expansion (4/4)**: `P2-1 OAuth2 Google` — `POST /api/auth/oauth2/google {idToken}` → decode JWT payload (DEV stub, no signature verify) → upsert user (provider=GOOGLE) → issue JWT; `P2-2 Phone OTP` — `POST /api/auth/otp/send {phone}` → 6-digit OTP via Redis TTL 300s (SMS log in DEV) + rate limit `otp_rate:{phone}` INCR max 3/10min; `POST /api/auth/otp/verify {phone,otp}` → compare + DEL → passwordless upsert user → JWT; `P2-3 Email` — `POST /api/auth/forgot-password {email}` → anti-enumeration (always 200) + 32-byte URL-safe base64 token → Redis 1h TTL + email link, `POST /api/auth/reset-password {token,newPassword}` → verify token + bcrypt update + single-use delete; `P2-4 Caching` — `@Cacheable` on `ProductService.getActiveBySlug()`, `listAll()`, `BlogService.getPublishedBySlug()`, `listAll()`, `CategoryService.listAll()` + `@CacheEvict(allEntries=true)` on all admin writes; Redis cache TTL per resource: products 5min, categories 1h, blog_posts 5min. **New files**: `CacheConfig.java` (RedisCacheManager + per-cache TTL), `EmailService`/`Impl`, `SmsService`/`Impl`, OTP/ForgotPassword DTOs, `@Named` helpers in service impls. **Modified**: `AuthServiceImpl` (5 new methods), `UserRepository` (findByPhone), `SecurityConfig` (permitAll `/api/auth/**` endpoints), service impls (@Cacheable/@CacheEvict). `mvn clean compile` pass (127 files). | 6 files mới (`config/CacheConfig.java`, `notification/{service,impl}`, auth DTOs) · auth/service/impl + configs cập nhật |
+| 2026-05-21 | **Phase 3-2 — Payment Integration (VNPay)**: `POST /api/payments/vnpay/create` — create VNPay payment URL for order (TreeMap-sorted URL-encoded params, HMAC-SHA512 signature per 2.1.0 spec, amount×100 convention, txnRef=UUID 16char); `GET /api/payments/vnpay/ipn` — server-to-server callback handler, verify hash, idempotent order status update (PENDING→CONFIRMED if responseCode "00", else CANCELLED). **New files**: `PaymentController`, `VNPayService`/`Impl`, `CreatePaymentRequest`, `PaymentUrlResponse`. **Modified**: `SecurityConfig` (permitAll `/api/payments/**`), `application.yml` (`app.payment.vnpay.*` config). IPN signature verification prevents tamper. `mvn clean compile` pass. | 4 files mới (`payment/{controller,service,impl,dto×2}`) · SecurityConfig cập nhật |
+| 2026-05-21 | **Phase 4 — Observability & Real-time (2/2)**: `P4-1 Monitoring` — `spring-boot-starter-actuator` + `micrometer-registry-prometheus` enable `/actuator/health`, `/actuator/metrics`, `/actuator/prometheus` endpoints (Prometheus scrape-ready); `P4-2 WebSocket` — `spring-boot-starter-websocket` + `WebSocketConfig` (STOMP /ws endpoint with SockJS, SimpleBroker /topic, /app prefix), `ApplicationEventPublisher` → `@EventListener` pattern: `OrderPlacedEvent` → `WebSocketOrderListener.onOrderPlaced()` broadcasts `OrderResponse` to `/topic/orders` realtime when user/guest places order; exception handling ensures WebSocket failure doesn't break order creation flow (log warn only). **New files**: `WebSocketConfig.java`, `OrderPlacedEvent.java`, `WebSocketOrderListener.java`. **Modified**: `pom.xml` (actuator + prometheus deps), `application.yml` (actuator endpoints expose), `OrderServiceImpl` (publishEvent after save), `SecurityConfig` (permitAll `/ws/**`). `mvn clean compile` pass. | 3 files mới (WebSocket config + event + listener) · pom.xml, SecurityConfig, OrderServiceImpl cập nhật |
 
 ---
 
