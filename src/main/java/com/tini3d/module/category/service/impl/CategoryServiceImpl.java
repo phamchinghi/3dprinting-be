@@ -36,12 +36,16 @@ public class CategoryServiceImpl implements CategoryService {
 
     @Override
     @Transactional(readOnly = true)
-    @Cacheable(value = CacheConfig.CACHE_CATEGORIES, key = "'all'")
     public List<CategoryResponse> listAll() {
-        return categoryRepository.findAllByOrderBySortOrderAscNameViAsc()
-                .stream()
+        List<Category> categories = listAllCategoriesCached();
+        return categories.stream()
                 .map(categoryMapper::toResponse)
                 .toList();
+    }
+
+    @Cacheable(value = CacheConfig.CACHE_CATEGORIES, key = "'all'")
+    private List<Category> listAllCategoriesCached() {
+        return categoryRepository.findAllByOrderBySortOrderAscNameViAsc();
     }
 
     @Override

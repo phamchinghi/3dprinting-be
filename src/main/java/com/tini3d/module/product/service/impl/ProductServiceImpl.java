@@ -75,11 +75,15 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     @Transactional(readOnly = true)
-    @Cacheable(value = CacheConfig.CACHE_PRODUCTS, key = "'slug:' + #slug")
     public ProductResponse getActiveBySlug(String slug) {
-        Product product = productRepository.findBySlugAndIsActiveTrue(slug)
-                .orElseThrow(() -> new AppException(ErrorCode.PRODUCT_NOT_FOUND));
+        Product product = getActiveProductBySlugCached(slug);
         return productMapper.toResponse(product);
+    }
+
+    @Cacheable(value = CacheConfig.CACHE_PRODUCTS, key = "'slug:' + #slug")
+    private Product getActiveProductBySlugCached(String slug) {
+        return productRepository.findBySlugAndIsActiveTrue(slug)
+                .orElseThrow(() -> new AppException(ErrorCode.PRODUCT_NOT_FOUND));
     }
 
     @Override

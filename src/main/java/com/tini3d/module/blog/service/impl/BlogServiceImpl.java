@@ -54,11 +54,15 @@ public class BlogServiceImpl implements BlogService {
 
     @Override
     @Transactional(readOnly = true)
-    @Cacheable(value = CacheConfig.CACHE_BLOG_POSTS, key = "'slug:' + #slug")
     public BlogPostResponse getPublishedBySlug(String slug) {
-        BlogPost post = postRepository.findBySlugAndIsPublishedTrue(slug)
-                .orElseThrow(() -> new AppException(ErrorCode.BLOG_POST_NOT_FOUND));
+        BlogPost post = getPublishedBlogBySlugCached(slug);
         return postMapper.toResponse(post);
+    }
+
+    @Cacheable(value = CacheConfig.CACHE_BLOG_POSTS, key = "'slug:' + #slug")
+    private BlogPost getPublishedBlogBySlugCached(String slug) {
+        return postRepository.findBySlugAndIsPublishedTrue(slug)
+                .orElseThrow(() -> new AppException(ErrorCode.BLOG_POST_NOT_FOUND));
     }
 
     @Override
