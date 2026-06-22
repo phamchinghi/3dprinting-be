@@ -90,11 +90,4 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success("Login successful", authService.verifyOtp(request)));
     }
 
-    // ── P2-1: OAuth2 Google ──────────────────────────────────────────────────
-
-    @Operation(summary = "OAuth2 Google login — verify idToken từ Google Sign-In SDK, upsert user")
-    @PostMapping("/auth/oauth2/google")
-    public ResponseEntity<ApiResponse<AuthResponse>> oauth2Google(@Valid @RequestBody GoogleLoginRequest request) {
-        return ResponseEntity.ok(ApiResponse.success("Login successful", authService.oauth2Google(request)));
-    }
 }

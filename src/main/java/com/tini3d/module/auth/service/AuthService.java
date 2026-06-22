@@ -18,6 +18,4 @@ public interface AuthService {
     void sendOtp(SendOtpRequest request);
     AuthResponse verifyOtp(VerifyOtpRequest request);
 
-    // ── P2-1: OAuth2 Google ──────────────────────────────────────────────────
-    AuthResponse oauth2Google(GoogleLoginRequest request);
 }

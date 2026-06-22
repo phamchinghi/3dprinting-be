@@ -13,8 +13,6 @@ import com.tini3d.module.notification.service.EmailService;
 import com.tini3d.module.notification.service.SmsService;
 import com.tini3d.module.user.entity.User;
 import com.tini3d.module.user.repository.UserRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -42,8 +40,6 @@ public class AuthServiceImpl implements AuthService {
     private static final long   OTP_RATE_TTL       = 10L * 60L;           // 10 min window
     private static final int    OTP_RATE_LIMIT     = 3;                    // 3 sends / 10 min / phone
     private static final SecureRandom RNG = new SecureRandom();
-    private static final ObjectMapper OM = new ObjectMapper();
-
     private final UserRepository userRepository;
     private final AdminUserRepository adminUserRepository;
     private final PasswordEncoder passwordEncoder;
@@ -57,9 +53,6 @@ public class AuthServiceImpl implements AuthService {
 
     @Value("${app.reset-password.url:http://localhost:5173/reset-password}")
     private String resetPasswordUrl;
-
-    @Value("${app.oauth2.google.client-id:}")
-    private String googleClientId;
 
     // ── Register ─────────────────────────────────────────────────────────────
 
@@ -294,59 +287,6 @@ public class AuthServiceImpl implements AuthService {
     private static String normalizePhone(String phone) {
         if (phone.startsWith("+84")) return "0" + phone.substring(3);
         return phone;
-    }
-
-    // ─────────────────────────────────────────────────────────────────────────
-    //  P2-1  OAuth2 Google
-    // ─────────────────────────────────────────────────────────────────────────
-
-    @Override
-    public AuthResponse oauth2Google(GoogleLoginRequest request) {
-        // ⚠️ STUB IMPLEMENTATION — xem noted.md
-        // Real verification yêu cầu Google API Client + GOOGLE_CLIENT_ID. Hiện chỉ decode
-        // JWT payload (KHÔNG verify signature) để extract email/name — chấp nhận được
-        // CHỈ TRONG DEV vì attacker có thể forge idToken.
-        if (googleClientId == null || googleClientId.isBlank()) {
-            log.warn("⚠️ Google client ID chưa cấu hình — skip signature verify (DEV ONLY)");
-        }
-
-        JsonNode payload = decodeIdTokenPayload(request.getIdToken());
-        if (payload == null) {
-            throw new AppException(ErrorCode.TOKEN_INVALID);
-        }
-        String email = payload.path("email").asText(null);
-        String name  = payload.path("name").asText(null);
-        if (email == null || email.isBlank()) {
-            throw new AppException(ErrorCode.TOKEN_INVALID);
-        }
-        if (name == null || name.isBlank()) name = email.substring(0, email.indexOf('@'));
-
-        // Upsert: nếu user đã tồn tại với cùng email → reuse (account linking).
-        // Provider có thể vẫn là EMAIL — không override để giữ password gốc.
-        final String finalName = name;
-        User user = userRepository.findByEmail(email).orElseGet(() -> {
-            User u = new User();
-            u.setEmail(email);
-            u.setName(finalName);
-            u.setProvider(UserProvider.GOOGLE);
-            u.setStatus(AccountStatus.ACTIVE);
-            return userRepository.save(u);
-        });
-        if (user.getStatus() == AccountStatus.INACTIVE) {
-            throw new AppException(ErrorCode.ACCOUNT_INACTIVE);
-        }
-        return issueTokens(user.getId(), "ROLE_USER", user.getName(), user.getEmail());
-    }
-
-    private static JsonNode decodeIdTokenPayload(String idToken) {
-        try {
-            String[] parts = idToken.split("\\.");
-            if (parts.length != 3) return null;
-            byte[] payloadBytes = Base64.getUrlDecoder().decode(parts[1]);
-            return OM.readTree(payloadBytes);
-        } catch (Exception e) {
-            return null;
-        }
     }
 
     private static String generateUrlSafeToken() {

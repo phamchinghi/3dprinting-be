@@ -28,11 +28,15 @@ spring:
         default_batch_fetch_size: 100
 
   # ─── Flyway ────────────────────────────────────────────────────────────────
+  # baseline-on-migrate=true + baseline-version=3 — DB hiện tại đã được apply
+  # schema bằng ../database/01_ddl.sql (tương đương V1+V2+V3 đã chạy), nên Flyway
+  # baseline tại V3 và chỉ chạy V4+ về sau. Nếu cần reset, xoá DB rồi xoá baseline.
   flyway:
-    enabled: false
+    enabled: true
     locations: classpath:db/migration
-    baseline-on-migrate: false
-    validate-on-migrate: true
+    baseline-on-migrate: true
+    baseline-version: "3"
+    validate-on-migrate: false
 
   # ─── Redis ─────────────────────────────────────────────────────────────────
   data:
@@ -133,11 +137,6 @@ app:
     speedsms:
       api-key: ${SPEEDSMS_API_KEY:}
       sender:  ${SPEEDSMS_SENDER:TINI3D}
-
-  # ─── OAuth2 Google (P2-1) — KHÔNG verify signature nếu để rỗng (DEV ONLY) ─
-  oauth2:
-    google:
-      client-id: ${GOOGLE_CLIENT_ID:}
 
   # ─── Payment — VNPay (P3-2) ─────────────────────────────────────────────
   # Sandbox credentials: https://sandbox.vnpayment.vn — đăng ký merchant test free.
