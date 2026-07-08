@@ -40,9 +40,6 @@ public class Product extends BaseEntity {
     @Column(name = "old_price")
     private Long oldPrice;
 
-    @Column(length = 10)
-    private String emoji;
-
     @Column
     private ProductBadge badge;
 
@@ -72,6 +69,10 @@ public class Product extends BaseEntity {
 
     @Column(name = "is_active", nullable = false)
     private boolean isActive = true;
+
+    @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("sortOrder ASC")
+    private List<ProductImage> images = new ArrayList<>();
 
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ProductTag> tags = new ArrayList<>();

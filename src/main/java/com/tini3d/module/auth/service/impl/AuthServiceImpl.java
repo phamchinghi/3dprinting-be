@@ -9,31 +9,50 @@ import com.tini3d.module.auth.dto.*;
 import com.tini3d.module.auth.service.AuthService;
 import com.tini3d.common.enums.AccountStatus;
 import com.tini3d.common.enums.UserProvider;
+import com.tini3d.module.notification.service.EmailService;
+import com.tini3d.module.notification.service.SmsService;
 import com.tini3d.module.user.entity.User;
 import com.tini3d.module.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.security.SecureRandom;
+import java.util.Base64;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
 
-    private static final String REFRESH_PREFIX = "refresh_token:";
-
+    private static final String REFRESH_PREFIX     = "refresh_token:";
+    private static final String RESET_TOKEN_PREFIX = "reset_pwd:";       // value = userId
+    private static final String OTP_PREFIX         = "otp:";              // value = 6-digit code
+    private static final String OTP_RATE_PREFIX    = "otp_rate:";         // value = attempt count
+    private static final long   RESET_TOKEN_TTL    = 60L * 60L;           // 1h
+    private static final long   OTP_TTL            = 5L * 60L;            // 5 min
+    private static final long   OTP_RATE_TTL       = 10L * 60L;           // 10 min window
+    private static final int    OTP_RATE_LIMIT     = 3;                    // 3 sends / 10 min / phone
+    private static final SecureRandom RNG = new SecureRandom();
     private final UserRepository userRepository;
     private final AdminUserRepository adminUserRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
     private final StringRedisTemplate redisTemplate;
+    private final EmailService emailService;
+    private final SmsService   smsService;
 
     @Value("${jwt.refresh-token-expiry}")
     private long refreshTokenExpiry;
+
+    @Value("${app.reset-password.url:http://localhost:5173/reset-password}")
+    private String resetPasswordUrl;
 
     // ── Register ─────────────────────────────────────────────────────────────
 
@@ -160,5 +179,119 @@ public class AuthServiceImpl implements AuthService {
             return userRepository.findById(userId).map(User::getName).orElse("");
         }
         return adminUserRepository.findById(userId).map(AdminUser::getName).orElse("");
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  P2-3  Forgot / Reset Password
+    // ─────────────────────────────────────────────────────────────────────────
+
+    @Override
+    public void forgotPassword(ForgotPasswordRequest request) {
+        // ANTI-ENUMERATION: dù email không tồn tại, vẫn trả 200 không leak.
+        Optional<User> userOpt = userRepository.findByEmail(request.getEmail());
+        if (userOpt.isEmpty()) {
+            log.info("forgotPassword called for non-existent email — no-op to prevent enumeration");
+            return;
+        }
+        User user = userOpt.get();
+        if (user.getProvider() != UserProvider.EMAIL) {
+            // Social/phone users không có password — không thể reset, no-op.
+            return;
+        }
+
+        // INITIALIZE — generate URL-safe token (32 bytes → 43 chars base64url)
+        String token = generateUrlSafeToken();
+        redisTemplate.opsForValue().set(
+                RESET_TOKEN_PREFIX + token,
+                user.getId().toString(),
+                RESET_TOKEN_TTL, TimeUnit.SECONDS);
+
+        // COMMIT — fire email with reset link
+        String link = resetPasswordUrl + "?token=" + token;
+        String body = String.format(
+                "Chào %s,%n%nNhấp link sau để đặt lại mật khẩu TiNi 3D Store (có hiệu lực 1 giờ):%n%n%s%n%n" +
+                "Nếu không phải bạn yêu cầu, bỏ qua email này.",
+                user.getName(), link);
+        emailService.send(user.getEmail(), "Đặt lại mật khẩu — TiNi 3D Store", body);
+    }
+
+    @Override
+    public void resetPassword(ResetPasswordRequest request) {
+        String redisKey = RESET_TOKEN_PREFIX + request.getToken();
+        String userIdStr = redisTemplate.opsForValue().get(redisKey);
+        if (userIdStr == null) {
+            throw new AppException(ErrorCode.TOKEN_INVALID);
+        }
+        User user = userRepository.findById(UUID.fromString(userIdStr))
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+
+        user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(user);
+
+        // Single-use token — xóa ngay sau khi reset
+        redisTemplate.delete(redisKey);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  P2-2  Phone OTP
+    // ─────────────────────────────────────────────────────────────────────────
+
+    @Override
+    public void sendOtp(SendOtpRequest request) {
+        String phone = normalizePhone(request.getPhone());
+
+        // VALIDATE rate limit: 3 lần / 10 phút / phone
+        String rateKey = OTP_RATE_PREFIX + phone;
+        Long attempts = redisTemplate.opsForValue().increment(rateKey);
+        if (attempts != null && attempts == 1L) {
+            redisTemplate.expire(rateKey, OTP_RATE_TTL, TimeUnit.SECONDS);
+        }
+        if (attempts != null && attempts > OTP_RATE_LIMIT) {
+            throw new AppException(ErrorCode.INVALID_REQUEST); // "too many requests" — đủ cho UX
+        }
+
+        // INITIALIZE — 6-digit zero-padded code
+        String otp = "%06d".formatted(RNG.nextInt(1_000_000));
+        redisTemplate.opsForValue().set(OTP_PREFIX + phone, otp, OTP_TTL, TimeUnit.SECONDS);
+
+        // COMMIT — fire SMS
+        smsService.send(phone, "TiNi 3D Store: mã OTP của bạn là " + otp + ". Hiệu lực 5 phút.");
+    }
+
+    @Override
+    public AuthResponse verifyOtp(VerifyOtpRequest request) {
+        String phone = normalizePhone(request.getPhone());
+        String stored = redisTemplate.opsForValue().get(OTP_PREFIX + phone);
+        if (stored == null || !stored.equals(request.getOtp())) {
+            throw new AppException(ErrorCode.OTP_INVALID);
+        }
+        // Single-use — xóa ngay sau verify thành công
+        redisTemplate.delete(OTP_PREFIX + phone);
+
+        // Upsert user: tìm theo phone, tạo mới nếu chưa có (passwordless flow)
+        User user = userRepository.findByPhone(phone).orElseGet(() -> {
+            User u = new User();
+            u.setPhone(phone);
+            u.setName("User " + phone.substring(Math.max(0, phone.length() - 4)));
+            u.setProvider(UserProvider.PHONE);
+            u.setStatus(AccountStatus.ACTIVE);
+            return userRepository.save(u);
+        });
+        if (user.getStatus() == AccountStatus.INACTIVE) {
+            throw new AppException(ErrorCode.ACCOUNT_INACTIVE);
+        }
+        return issueTokens(user.getId(), "ROLE_USER", user.getName(), user.getEmail());
+    }
+
+    /** Normalize +84... → 0... để consistent với DB. */
+    private static String normalizePhone(String phone) {
+        if (phone.startsWith("+84")) return "0" + phone.substring(3);
+        return phone;
+    }
+
+    private static String generateUrlSafeToken() {
+        byte[] bytes = new byte[32];
+        RNG.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 }

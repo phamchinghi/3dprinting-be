@@ -11,12 +11,16 @@ import com.tini3d.module.product.dto.CreateProductRequest;
 import com.tini3d.module.product.dto.ProductResponse;
 import com.tini3d.module.product.dto.UpdateProductRequest;
 import com.tini3d.module.product.entity.Product;
+import com.tini3d.module.product.entity.ProductImage;
 import com.tini3d.module.product.entity.ProductTag;
 import com.tini3d.module.product.mapper.ProductMapper;
 import com.tini3d.module.product.repository.ProductRepository;
 import com.tini3d.module.product.repository.ProductTagRepository;
+import com.tini3d.config.CacheConfig;
 import com.tini3d.module.product.service.ProductService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -73,9 +77,14 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional(readOnly = true)
     public ProductResponse getActiveBySlug(String slug) {
-        Product product = productRepository.findBySlugAndIsActiveTrue(slug)
-                .orElseThrow(() -> new AppException(ErrorCode.PRODUCT_NOT_FOUND));
+        Product product = getActiveProductBySlugCached(slug);
         return productMapper.toResponse(product);
+    }
+
+    @Cacheable(value = CacheConfig.CACHE_PRODUCTS, key = "'slug:' + #slug")
+    private Product getActiveProductBySlugCached(String slug) {
+        return productRepository.findBySlugAndIsActiveTrue(slug)
+                .orElseThrow(() -> new AppException(ErrorCode.PRODUCT_NOT_FOUND));
     }
 
     @Override
@@ -96,6 +105,7 @@ public class ProductServiceImpl implements ProductService {
     // ── Admin write ──────────────────────────────────────────────────────────
 
     @Override
+    @CacheEvict(value = CacheConfig.CACHE_PRODUCTS, allEntries = true)
     public ProductResponse create(CreateProductRequest request) {
         // VALIDATE — slug uniqueness + category exists
         if (productRepository.existsBySlug(request.getSlug())) {
@@ -111,7 +121,6 @@ public class ProductServiceImpl implements ProductService {
         product.setCategory(category);
         product.setPrice(request.getPrice());
         product.setOldPrice(request.getOldPrice());
-        product.setEmoji(request.getEmoji());
         product.setBadge(request.getBadge());
         product.setDescription(request.getDescription());
         product.setLongDescription(request.getLongDescription());
@@ -120,12 +129,29 @@ public class ProductServiceImpl implements ProductService {
         product.setInStock(request.getInStock() == null || request.getInStock());
         product.setVideoUrl(request.getVideoUrl());
         product.setActive(request.getIsActive() == null || request.getIsActive());
+        applyImages(product, request.getImages());
 
         // COMMIT
         return productMapper.toResponse(productRepository.save(product));
     }
 
+    /** Replace all images cho product. null = bỏ qua (giữ nguyên). [] = clear hết. */
+    private void applyImages(Product product, java.util.List<String> urls) {
+        if (urls == null) return;
+        product.getImages().clear();
+        short order = 0;
+        for (String url : urls) {
+            if (url == null || url.isBlank()) continue;
+            ProductImage img = new ProductImage();
+            img.setProduct(product);
+            img.setUrl(url);
+            img.setSortOrder(order++);
+            product.getImages().add(img);
+        }
+    }
+
     @Override
+    @CacheEvict(value = CacheConfig.CACHE_PRODUCTS, allEntries = true)
     public ProductResponse update(UUID id, UpdateProductRequest request) {
         // INITIALIZE
         Product product = productRepository.findById(id)
@@ -143,7 +169,6 @@ public class ProductServiceImpl implements ProductService {
         if (request.getName() != null)            product.setName(request.getName());
         if (request.getPrice() != null)           product.setPrice(request.getPrice());
         if (request.getOldPrice() != null)        product.setOldPrice(request.getOldPrice());
-        if (request.getEmoji() != null)           product.setEmoji(request.getEmoji());
         if (request.getBadge() != null)           product.setBadge(request.getBadge());
         if (request.getDescription() != null)     product.setDescription(request.getDescription());
         if (request.getLongDescription() != null) product.setLongDescription(request.getLongDescription());
@@ -152,12 +177,14 @@ public class ProductServiceImpl implements ProductService {
         if (request.getInStock() != null)         product.setInStock(request.getInStock());
         if (request.getVideoUrl() != null)        product.setVideoUrl(request.getVideoUrl());
         if (request.getIsActive() != null)        product.setActive(request.getIsActive());
+        applyImages(product, request.getImages());
 
         // COMMIT
         return productMapper.toResponse(productRepository.save(product));
     }
 
     @Override
+    @CacheEvict(value = CacheConfig.CACHE_PRODUCTS, allEntries = true)
     public void delete(UUID id) {
         // VALIDATE
         if (!productRepository.existsById(id)) {
@@ -171,6 +198,7 @@ public class ProductServiceImpl implements ProductService {
     // ── Admin tag ops ────────────────────────────────────────────────────────
 
     @Override
+    @CacheEvict(value = CacheConfig.CACHE_PRODUCTS, allEntries = true)
     public ProductResponse addTag(UUID productId, AddTagRequest request) {
         // INITIALIZE + VALIDATE
         Product product = productRepository.findById(productId)
@@ -189,6 +217,7 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    @CacheEvict(value = CacheConfig.CACHE_PRODUCTS, allEntries = true)
     public ProductResponse removeTag(UUID productId, String tag) {
         // INITIALIZE + VALIDATE
         Product product = productRepository.findById(productId)

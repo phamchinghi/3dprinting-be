@@ -15,8 +15,11 @@ import com.tini3d.module.blog.mapper.BlogCategoryMapper;
 import com.tini3d.module.blog.mapper.BlogPostMapper;
 import com.tini3d.module.blog.repository.BlogCategoryRepository;
 import com.tini3d.module.blog.repository.BlogPostRepository;
+import com.tini3d.config.CacheConfig;
 import com.tini3d.module.blog.service.BlogService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -52,9 +55,14 @@ public class BlogServiceImpl implements BlogService {
     @Override
     @Transactional(readOnly = true)
     public BlogPostResponse getPublishedBySlug(String slug) {
-        BlogPost post = postRepository.findBySlugAndIsPublishedTrue(slug)
-                .orElseThrow(() -> new AppException(ErrorCode.BLOG_POST_NOT_FOUND));
+        BlogPost post = getPublishedBlogBySlugCached(slug);
         return postMapper.toResponse(post);
+    }
+
+    @Cacheable(value = CacheConfig.CACHE_BLOG_POSTS, key = "'slug:' + #slug")
+    private BlogPost getPublishedBlogBySlugCached(String slug) {
+        return postRepository.findBySlugAndIsPublishedTrue(slug)
+                .orElseThrow(() -> new AppException(ErrorCode.BLOG_POST_NOT_FOUND));
     }
 
     @Override
@@ -88,6 +96,7 @@ public class BlogServiceImpl implements BlogService {
     }
 
     @Override
+    @CacheEvict(value = CacheConfig.CACHE_BLOG_POSTS, allEntries = true)
     public BlogPostResponse create(CreateBlogPostRequest request, UUID authorId) {
         // VALIDATE — slug uniqueness
         if (postRepository.existsBySlug(request.getSlug())) {
@@ -124,6 +133,7 @@ public class BlogServiceImpl implements BlogService {
     }
 
     @Override
+    @CacheEvict(value = CacheConfig.CACHE_BLOG_POSTS, allEntries = true)
     public BlogPostResponse update(UUID id, UpdateBlogPostRequest request) {
         // INITIALIZE
         BlogPost post = postRepository.findById(id)
@@ -148,6 +158,7 @@ public class BlogServiceImpl implements BlogService {
     }
 
     @Override
+    @CacheEvict(value = CacheConfig.CACHE_BLOG_POSTS, allEntries = true)
     public BlogPostResponse setPublish(UUID id, boolean publish) {
         BlogPost post = postRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.BLOG_POST_NOT_FOUND));
@@ -164,6 +175,7 @@ public class BlogServiceImpl implements BlogService {
     }
 
     @Override
+    @CacheEvict(value = CacheConfig.CACHE_BLOG_POSTS, allEntries = true)
     public void delete(UUID id) {
         if (!postRepository.existsById(id)) {
             throw new AppException(ErrorCode.BLOG_POST_NOT_FOUND);

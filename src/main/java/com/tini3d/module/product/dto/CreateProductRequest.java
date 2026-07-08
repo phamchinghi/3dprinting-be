@@ -29,9 +29,6 @@ public class CreateProductRequest {
     @Positive
     private Long oldPrice;
 
-    @Size(max = 10)
-    private String emoji;
-
     private ProductBadge badge;
 
     private String description;
@@ -44,6 +41,8 @@ public class CreateProductRequest {
     private String dimensions;
 
     private Boolean inStock;            // default true in service if null
+
+    private java.util.List<String> images;
 
     @Size(max = 500)
     private String videoUrl;

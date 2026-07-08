@@ -11,9 +11,11 @@ import com.tini3d.module.order.dto.OrderResponse;
 import com.tini3d.module.order.entity.Order;
 import com.tini3d.module.order.entity.OrderItem;
 import com.tini3d.module.order.entity.OrderShipping;
+import com.tini3d.module.order.event.OrderPlacedEvent;
 import com.tini3d.module.order.mapper.OrderMapper;
 import com.tini3d.module.order.repository.OrderRepository;
 import com.tini3d.module.order.service.OrderService;
+import org.springframework.context.ApplicationEventPublisher;
 import com.tini3d.module.product.entity.Product;
 import com.tini3d.module.product.repository.ProductRepository;
 import com.tini3d.module.user.entity.User;
@@ -50,6 +52,7 @@ public class OrderServiceImpl implements OrderService {
     private final ProductRepository productRepository;
     private final UserRepository userRepository;
     private final OrderMapper orderMapper;
+    private final ApplicationEventPublisher events;
 
     // ── Create ───────────────────────────────────────────────────────────────
 
@@ -83,7 +86,7 @@ public class OrderServiceImpl implements OrderService {
             OrderItem item = new OrderItem();
             item.setProduct(product);
             item.setProductName(product.getName());
-            item.setProductEmoji(product.getEmoji());
+            // product.emoji đã bỏ ở V5 — đơn mới không snapshot emoji (FE fallback '📦')
             item.setQuantity(qty);
             item.setUnitPrice(unitPrice);
             item.setSubtotal(lineTotal);
@@ -114,7 +117,10 @@ public class OrderServiceImpl implements OrderService {
 
         // COMMIT — cascade persist child entities (Order.shipping + Order.items)
         Order saved = orderRepository.save(order);
-        return orderMapper.toResponse(saved);
+        OrderResponse response = orderMapper.toResponse(saved);
+        // Publish event sau khi COMMIT thành công — listener WebSocket broadcast `/topic/orders`
+        events.publishEvent(new OrderPlacedEvent(response));
+        return response;
     }
 
     // ── User-scoped reads ────────────────────────────────────────────────────

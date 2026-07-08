@@ -12,6 +12,9 @@ public enum ErrorCode {
     ORDER_EMPTY_ITEMS(400, "Order must contain at least one item"),
     PRODUCT_OUT_OF_STOCK(400, "Product is out of stock"),
     INVALID_ORDER_STATUS_TRANSITION(400, "Invalid order status transition"),
+    FILE_EMPTY(400, "Uploaded file is empty"),
+    FILE_TYPE_INVALID(400, "File type not allowed"),
+    FILE_TOO_LARGE(400, "File exceeds maximum allowed size"),
 
     // ─── 401 Unauthorized ───────────────────────────────────────────────────
     UNAUTHORIZED(401, "Unauthorized"),
@@ -42,7 +45,8 @@ public enum ErrorCode {
     TAG_ALREADY_EXISTS(409, "Tag already exists on this product"),
 
     // ─── 500 Internal ───────────────────────────────────────────────────────
-    INTERNAL_ERROR(500, "Internal server error");
+    INTERNAL_ERROR(500, "Internal server error"),
+    UPLOAD_FAILED(500, "Upload failed");
 
     private final int httpStatus;
     private final String message;

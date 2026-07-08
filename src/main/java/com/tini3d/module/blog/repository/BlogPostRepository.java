@@ -19,4 +19,6 @@ public interface BlogPostRepository extends JpaRepository<BlogPost, UUID>, JpaSp
 
     // Public list: chỉ trả bài đã publish, sort publishedAt DESC
     Page<BlogPost> findByIsPublishedTrueOrderByPublishedAtDesc(Pageable pageable);
+
+    long countByIsPublishedTrue();
 }
