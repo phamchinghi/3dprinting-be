@@ -29,14 +29,23 @@ public class UploadServiceImpl implements UploadService {
 
     private final MinioClient minioClient;
 
-    @Value("${app.upload.minio.bucket}")     private String bucket;
-    @Value("${app.upload.minio.public-url}") private String publicUrl;
+    @Value("${app.upload.minio.bucket}")
+    private String bucket;
 
-    @Value("${app.upload.image.max-bytes}")     private long imageMaxBytes;
-    @Value("${app.upload.image.allowed-types}") private String imageAllowedTypesCsv;
+    @Value("${app.upload.minio.public-url}")
+    private String publicUrl;
 
-    @Value("${app.upload.video.max-bytes}")     private long videoMaxBytes;
-    @Value("${app.upload.video.allowed-types}") private String videoAllowedTypesCsv;
+    @Value("${app.upload.image.max-bytes}")
+    private long imageMaxBytes;
+
+    @Value("${app.upload.image.allowed-types}")
+    private String imageAllowedTypesCsv;
+
+    @Value("${app.upload.video.max-bytes}")
+    private long videoMaxBytes;
+
+    @Value("${app.upload.video.allowed-types}")
+    private String videoAllowedTypesCsv;
 
     @Override
     public UploadResponse uploadImage(MultipartFile file) {

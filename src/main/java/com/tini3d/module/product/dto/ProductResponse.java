@@ -24,7 +24,6 @@ public class ProductResponse {
 
     private long price;
     private Long oldPrice;
-    private String emoji;
     private ProductBadge badge;
 
     private String description;
@@ -35,6 +34,7 @@ public class ProductResponse {
     private boolean inStock;
     private BigDecimal rating;
     private int reviewCount;
+    private List<String> images;
     private String videoUrl;
     private boolean isActive;
 

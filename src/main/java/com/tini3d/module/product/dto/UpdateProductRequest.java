@@ -28,9 +28,6 @@ public class UpdateProductRequest {
     @Positive
     private Long oldPrice;
 
-    @Size(max = 10)
-    private String emoji;
-
     private ProductBadge badge;
 
     private String description;
@@ -43,6 +40,9 @@ public class UpdateProductRequest {
     private String dimensions;
 
     private Boolean inStock;
+
+    // null = không update; [] = clear toàn bộ ảnh; [..] = replace toàn bộ
+    private java.util.List<String> images;
 
     @Size(max = 500)
     private String videoUrl;

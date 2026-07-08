@@ -86,7 +86,7 @@ public class OrderServiceImpl implements OrderService {
             OrderItem item = new OrderItem();
             item.setProduct(product);
             item.setProductName(product.getName());
-            item.setProductEmoji(product.getEmoji());
+            // product.emoji đã bỏ ở V5 — đơn mới không snapshot emoji (FE fallback '📦')
             item.setQuantity(qty);
             item.setUnitPrice(unitPrice);
             item.setSubtotal(lineTotal);
