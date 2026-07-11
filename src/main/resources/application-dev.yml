@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/tini3d
+    url: jdbc:postgresql://localhost:5432/tuni3d
     username: postgres
     password: admin@123
     driver-class-name: org.postgresql.Driver
@@ -26,6 +26,6 @@ spring:
 
 logging:
   level:
-    com.tini3d: DEBUG
+    com.tuni3d: DEBUG
     org.hibernate.SQL: DEBUG
     org.hibernate.orm.jdbc.bind: TRACE

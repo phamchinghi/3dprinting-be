@@ -1,6 +1,6 @@
 spring:
   application:
-    name: tini3d-backend
+    name: tuni3d-backend
   profiles:
     active: dev
 
@@ -102,7 +102,7 @@ management:
 # IMPORTANT: Override JWT_SECRET in production via environment variable.
 # Dev default is intentionally weak — NEVER use in production.
 jwt:
-  secret: ${JWT_SECRET:tini3d-dev-secret-key-local-only-must-be-32-or-more-characters}
+  secret: ${JWT_SECRET:tuni3d-dev-secret-key-local-only-must-be-32-or-more-characters}
   access-token-expiry: 900     # 15 minutes in seconds
   refresh-token-expiry: 604800 # 7 days in seconds
 
