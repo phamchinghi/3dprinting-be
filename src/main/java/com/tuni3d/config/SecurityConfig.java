@@ -39,6 +39,8 @@ public class SecurityConfig {
                         // ── Auth endpoints (public) ────────────────────────────────────
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/admin/auth/**").permitAll()  // must be before /api/admin/**
+                        // ── Reviews: "my status" cần auth — phải đứng TRƯỚC rule public bên dưới ──
+                        .requestMatchers("GET", "/api/products/*/reviews/me").authenticated()
                         // ── Public read endpoints ─────────────────────────────────────
                         .requestMatchers("GET", "/api/products/**").permitAll()
                         .requestMatchers("GET", "/api/categories/**").permitAll()

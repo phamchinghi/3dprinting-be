@@ -25,6 +25,7 @@ public enum ErrorCode {
     // ─── 403 Forbidden ──────────────────────────────────────────────────────
     FORBIDDEN(403, "Access denied"),
     ACCOUNT_INACTIVE(403, "Account is inactive"),
+    PRODUCT_NOT_PURCHASED(403, "You must receive this product before reviewing it"),
 
     // ─── 404 Not Found ──────────────────────────────────────────────────────
     USER_NOT_FOUND(404, "User not found"),
@@ -35,6 +36,7 @@ public enum ErrorCode {
     BLOG_POST_NOT_FOUND(404, "Blog post not found"),
     BLOG_CATEGORY_NOT_FOUND(404, "Blog category not found"),
     TAG_NOT_FOUND(404, "Tag not found on this product"),
+    REVIEW_NOT_FOUND(404, "Review not found"),
 
     // ─── 409 Conflict ───────────────────────────────────────────────────────
     EMAIL_ALREADY_EXISTS(409, "Email already in use"),
@@ -43,6 +45,7 @@ public enum ErrorCode {
     SLUG_ALREADY_EXISTS(409, "Slug already in use"),
     CATEGORY_HAS_PRODUCTS(409, "Category has products and cannot be deleted"),
     TAG_ALREADY_EXISTS(409, "Tag already exists on this product"),
+    REVIEW_ALREADY_EXISTS(409, "You have already reviewed this product"),
 
     // ─── 500 Internal ───────────────────────────────────────────────────────
     INTERNAL_ERROR(500, "Internal server error"),

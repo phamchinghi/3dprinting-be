@@ -7,6 +7,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.Formula;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -58,11 +59,13 @@ public class Product extends BaseEntity {
     @Column(name = "in_stock", nullable = false)
     private boolean inStock = true;
 
-    @Column(nullable = false, precision = 3, scale = 2)
-    private BigDecimal rating = BigDecimal.ZERO;
+    // Tính động từ product_reviews (giống User.orderCount) — luôn chính xác, không
+    // cần cập nhật thủ công mỗi khi có review mới/sửa/xóa.
+    @Formula("(SELECT COALESCE(ROUND(AVG(r.rating), 2), 0) FROM product_reviews r WHERE r.product_id = id)")
+    private BigDecimal rating;
 
-    @Column(name = "review_count", nullable = false)
-    private int reviewCount = 0;
+    @Formula("(SELECT COUNT(*) FROM product_reviews r WHERE r.product_id = id)")
+    private int reviewCount;
 
     @Column(name = "video_url")
     private String videoUrl;
