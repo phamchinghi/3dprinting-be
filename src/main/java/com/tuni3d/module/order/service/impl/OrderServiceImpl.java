@@ -103,7 +103,7 @@ public class OrderServiceImpl implements OrderService {
         order.setOrderNumber(generateUniqueOrderNumber());
         order.setUser(user);
         order.setStatus(OrderStatus.PENDING);
-        order.setPaymentMethod(request.getPaymentMethod());
+        order.setPaymentMethod(request.getPaymentMethod() != null ? request.getPaymentMethod() : com.tuni3d.common.enums.PaymentMethod.COD);
         order.setSubtotal(subtotal);
         order.setShippingFee(shippingFee);
         order.setTotal(total);

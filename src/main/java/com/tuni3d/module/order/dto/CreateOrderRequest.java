@@ -21,8 +21,8 @@ public class CreateOrderRequest {
     @Valid
     private CreateOrderShippingRequest shipping;
 
-    @NotNull(message = "paymentMethod is required")
-    private PaymentMethod paymentMethod;
+    // Optional — đặt hàng không thanh toán online; mặc định COD (admin xác nhận qua điện thoại)
+    private PaymentMethod paymentMethod = PaymentMethod.COD;
 
     private String note;     // optional
 }
